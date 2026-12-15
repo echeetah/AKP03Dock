@@ -23,7 +23,9 @@ at idle).
 - Knobs: separate actions for left, right and press.
 
 **What the keys show**
-- **Live widgets** in a dot-matrix panel style: CPU, RAM, disk, network, battery, clock and now playing.
+- **Live widgets** in a dot-matrix panel style: CPU, RAM, disk, network, battery, clock, now playing,
+  microphone and camera.
+- **Knobs show their level.** Turning a volume knob shows the volume on the nearest key.
 - **App icons with their notification badge**, plus a dot when the app is running or frontmost.
 - SF Symbols, your own images and **animated GIFs**.
 - All icons go through an **ordered dither** so they match the panel. Choose Bayer 8 + accent, Bayer 8 mono,
@@ -36,9 +38,10 @@ at idle).
 
 **Deck and app**
 - Brightness, sleep when the deck is idle, sleep with the Mac, a custom boot logo.
+- A dark or light configurator (Setup → Appearance), or one that follows macOS.
 - Profiles are saved with automatic backups, before every overwrite or delete.
-- Import and export of profiles. A ready-made [DaVinci Resolve preset](presets/README.md) has edit, tools and
-  colour screens.
+- Import and export of profiles, with ready-made [presets](presets/README.md) for DaVinci Resolve (edit, tools
+  and colour screens), Premiere Pro, OBS Studio, Figma, Ableton Live and Zoom.
 
 ## Supported devices
 

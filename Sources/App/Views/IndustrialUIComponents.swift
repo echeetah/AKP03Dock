@@ -1,4 +1,4 @@
-// <module id="App.IndustrialUIComponents" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.IndustrialUIComponents" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>Design tokens and controls of the industrial panel style: key grids, fields, flags, dot level, sheets.</purpose>
 //   <map>
 //     <symbol name="IndustrialUI">Shared industrial Braun / Teenage Engineering / Eurorack design tokens for AKP03Dock</symbol>
@@ -23,7 +23,7 @@
 //     <symbol name="SheetChrome">Frame for every sheet: micro marking and dot-matrix title over a hairline, the content on</symbol>
 //     <symbol name="PanelPopover">Contents of a small popover panel: micro marking, dot-matrix title, then a column of keys</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — dark/light/system palettes; fixed screen colours]</changes>
 // </module>
 
 import SwiftUI
@@ -31,24 +31,61 @@ import Core
 
 /// Shared industrial Braun / Teenage Engineering / Eurorack design tokens for AKP03Dock.
 public enum IndustrialUI {
-    public static let bg = Color(red: 12/255, green: 12/255, blue: 12/255)
-    public static let win = Color(red: 18/255, green: 18/255, blue: 18/255)
-    public static let panel = Color(red: 23/255, green: 23/255, blue: 23/255)
-    public static let panelHi = Color(red: 32/255, green: 32/255, blue: 32/255)
-    public static let ink = Color(red: 236/255, green: 236/255, blue: 236/255)
-    public static let dim = Color(red: 138/255, green: 138/255, blue: 138/255)
-    public static let faint = Color(red: 44/255, green: 44/255, blue: 44/255)
-    public static let line = Color(red: 38/255, green: 38/255, blue: 38/255)
-    public static let lineHi = Color(red: 58/255, green: 58/255, blue: 58/255)
-    public static let orange = Color(red: 255/255, green: 106/255, blue: 26/255)
-    public static let orangeGlow = Color(red: 255/255, green: 106/255, blue: 26/255, opacity: 0.22)
-    public static let solderGold = Color(red: 212/255, green: 145/255, blue: 70/255)
-    public static let screw = Color(red: 56/255, green: 56/255, blue: 56/255)
-    /// Text field well, a step darker than the panel it sits on (probe 03 `.form-input`).
-    public static let field = Color(red: 14/255, green: 14/255, blue: 14/255)
+
+    /// The configurator's look. The deck itself is unaffected: key screens stay black.
+    public enum Appearance: String, CaseIterable {
+        case dark, light, system
+        public var label: String { rawValue.capitalized }
+    }
+
+    public static let appearanceKey = "com.akp03dock.settings.appearance"
+
+    public static var appearance: Appearance {
+        get { UserDefaults.standard.string(forKey: appearanceKey).flatMap(Appearance.init) ?? .dark }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: appearanceKey) }
+    }
+
+    /// Whether the light palette is in use now (System follows macOS).
+    public static var isLight: Bool {
+        switch appearance {
+        case .dark: return false
+        case .light: return true
+        case .system: return NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+        }
+    }
+
+    public static var colorScheme: ColorScheme { isLight ? .light : .dark }
+
+    private static func pick(_ dark: (Double, Double, Double), _ light: (Double, Double, Double)) -> Color {
+        let c = isLight ? light : dark
+        return Color(red: c.0 / 255, green: c.1 / 255, blue: c.2 / 255)
+    }
+
+    // Dark: the TE/Braun instrument panel. Light: probe 03's paper panel (#e9e8e4 …).
+    public static var bg: Color { pick((12, 12, 12), (233, 232, 228)) }
+    public static var win: Color { pick((18, 18, 18), (246, 245, 242)) }
+    public static var panel: Color { pick((23, 23, 23), (236, 234, 228)) }
+    public static var panelHi: Color { pick((32, 32, 32), (252, 251, 249)) }
+    public static var ink: Color { pick((236, 236, 236), (18, 18, 18)) }
+    public static var dim: Color { pick((138, 138, 138), (118, 115, 109)) }
+    public static var faint: Color { pick((44, 44, 44), (216, 213, 204)) }
+    public static var line: Color { pick((38, 38, 38), (220, 217, 210)) }
+    public static var lineHi: Color { pick((58, 58, 58), (197, 193, 182)) }
+    public static var orange: Color { pick((255, 106, 26), (255, 90, 0)) }
+    public static var orangeGlow: Color { orange.opacity(isLight ? 0.14 : 0.22) }
+    public static var solderGold: Color { pick((212, 145, 70), (184, 108, 48)) }
+    public static var screw: Color { pick((56, 56, 56), (181, 176, 164)) }
+    /// Text field well, a step off the panel it sits on (probe 03 `.form-input`).
+    public static var field: Color { pick((14, 14, 14), (255, 255, 255)) }
     /// Selected key fill (probe 03 `.mode-btn.active`).
-    public static let activeFill = Color(red: 31/255, green: 22/255, blue: 16/255)
-    public static let orangeDim = Color(red: 138/255, green: 56/255, blue: 9/255)
+    public static var activeFill: Color { pick((31, 22, 16), (255, 236, 224)) }
+    public static var orangeDim: Color { pick((138, 56, 9), (255, 210, 184)) }
+    /// A key screen: black in both looks, as on the hardware — and so is what is drawn on it.
+    public static let screen = Color.black
+    public static let screenInk = Color(red: 236 / 255, green: 236 / 255, blue: 236 / 255)
+    public static let screenDim = Color(red: 138 / 255, green: 138 / 255, blue: 138 / 255)
+    public static let screenFaint = Color(red: 60 / 255, green: 60 / 255, blue: 60 / 255)
+    public static let screenAccent = Color(red: 255 / 255, green: 106 / 255, blue: 26 / 255)
 }
 
 /// A micro hex screw for module chassis corners.
@@ -174,7 +211,7 @@ public struct SolderPadView: View {
                 .foregroundColor(IndustrialUI.dim)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
-                .background(Color(white: 0.12))
+                .background(IndustrialUI.faint)
                 .cornerRadius(2)
         }
     }
@@ -261,24 +298,31 @@ public struct StatusFlag: Identifiable {
 public struct StatusFlagsView: View {
     let flags: [StatusFlag]
     let trailing: [String]
+    /// Drawn on a black screen (the menu bar display): fixed screen colours in both looks.
+    let onScreen: Bool
 
-    public init(flags: [StatusFlag], trailing: [String] = []) {
+    public init(flags: [StatusFlag], trailing: [String] = [], onScreen: Bool = false) {
         self.flags = flags
         self.trailing = trailing
+        self.onScreen = onScreen
     }
+
+    private var ink: Color { onScreen ? IndustrialUI.screenInk : IndustrialUI.ink }
+    private var dim: Color { onScreen ? IndustrialUI.screenDim : IndustrialUI.dim }
+    private var faint: Color { onScreen ? IndustrialUI.screenFaint : IndustrialUI.faint }
 
     public var body: some View {
         HStack(spacing: 14) {
             ForEach(flags) { flag in
                 HStack(spacing: 5) {
                     Text(flag.isOn ? "[■]" : "[□]")
-                        .foregroundColor(flag.isOn ? IndustrialUI.ink : IndustrialUI.faint)
+                        .foregroundColor(flag.isOn ? ink : faint)
                     Text(flag.id)
-                        .foregroundColor(flag.isOn ? IndustrialUI.ink : IndustrialUI.dim)
+                        .foregroundColor(flag.isOn ? ink : dim)
                 }
             }
             ForEach(trailing, id: \.self) { field in
-                Text(field).foregroundColor(IndustrialUI.dim)
+                Text(field).foregroundColor(dim)
             }
         }
         .font(AppFonts.label(9.5, weight: .semibold))
@@ -605,7 +649,7 @@ public struct SheetChrome<Trailing: View, Content: View>: View {
         }
         .background(IndustrialUI.win)
         .industrialPanelDefaults()
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(IndustrialUI.colorScheme)
     }
 }
 
@@ -637,6 +681,6 @@ public struct PanelPopover<Content: View>: View {
         .frame(width: 240, alignment: .leading)
         .background(IndustrialUI.win)
         .industrialPanelDefaults()
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(IndustrialUI.colorScheme)
     }
 }

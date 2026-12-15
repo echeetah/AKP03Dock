@@ -1,5 +1,5 @@
-// <module id="App.DeckPreviewView" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
-//   <purpose>The clickable mockup of the deck and the page strip.</purpose>
+// <module id="App.DeckPreviewView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
+//   <purpose>The clickable mockup of the deck and the page strip; keys can be dragged onto each other or onto a page number to swap.</purpose>
 //   <context>Key screens are drawn at 85 % of the keycap, as on the hardware.</context>
 //   <map>
 //     <symbol name="SelectedElement">public enum SelectedElement: Equatable {</symbol>
@@ -8,15 +8,18 @@
 //     <symbol name="SideButtonPreviewCell">One of the 3 physical push-buttons below the display grid. Unlike the 6 LCD buttons,</symbol>
 //     <symbol name="EncoderPreviewCell">struct EncoderPreviewCell: View {</symbol>
 //     <symbol name="DotScale">A ring of evenly spaced dots spanning 270°, open at the bottom — a printed dial scale</symbol>
+//     <symbol name="KeyDragDrop">drag a key, drop another key on it to swap</symbol>
+//     <symbol name="KeyDropTarget">drop a key on a page number to swap it with that page's key</symbol>
 //     <symbol name="DeckFaceView">The device body with every control positioned from `DeckFaceLayout`</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — drag keys to swap them, drop on a page number]</changes>
 // </module>
 
 import SwiftUI
 import Core
 import HID
 import AppKit
+import UniformTypeIdentifiers
 
 public enum SelectedElement: Equatable {
     case button(Int)
@@ -101,6 +104,9 @@ public struct DeckPreviewView: View {
                                 }
                             }
                         }
+                        // Drop a key on a page number: it trades places with the key in the
+                        // same position on that page.
+                        .keyDropTarget(controller: controller, page: pageIdx)
                     }
 
                     Button(action: {
@@ -365,6 +371,8 @@ struct DeckFaceView: View {
                 ) {
                     selection = .button(index)
                 }
+                // Before .position: after it the view spans the whole face, and so would the drop zone.
+                .keyDragDrop(key: index, controller: controller) { selection = .button(index) }
                 .position(pt(DeckFaceLayout.keyCenter(index)))
                 .contextMenu { buttonClipboardMenu(for: index) }
             }
@@ -378,6 +386,7 @@ struct DeckFaceView: View {
                 ) {
                     selection = .button(6 + offset)
                 }
+                .keyDragDrop(key: 6 + offset, controller: controller, round: true) { selection = .button(6 + offset) }
                 .position(pt(DeckFaceLayout.sideButtonCenter(offset)))
                 .contextMenu { buttonClipboardMenu(for: 6 + offset) }
             }
@@ -448,5 +457,77 @@ struct DeckFaceView: View {
 
         Button("Paste Button") { controller.pasteButton(to: index) }
             .disabled(controller.copiedButtonConfig == nil)
+    }
+}
+
+// MARK: - Drag and drop
+
+/// What a dragged key carries: its slot on the current page.
+private let keyDragPrefix = "akp03.key:"
+
+private func draggedKey(from providers: [NSItemProvider], _ done: @escaping (Int) -> Void) -> Bool {
+    guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return false }
+    _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+        guard let text = object as? String, text.hasPrefix(keyDragPrefix),
+              let key = Int(text.dropFirst(keyDragPrefix.count)) else { return }
+        DispatchQueue.main.async { done(key) }
+    }
+    return true
+}
+
+private struct KeyDragDrop: ViewModifier {
+    let key: Int
+    @ObservedObject var controller: DockController
+    var round = false
+    let onMoved: () -> Void
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onDrag { NSItemProvider(object: "\(keyDragPrefix)\(key)" as NSString) }
+            .onDrop(of: [.plainText], isTargeted: $targeted) { providers in
+                draggedKey(from: providers) { source in
+                    if controller.moveKey(source, to: key) { onMoved() }
+                }
+            }
+            .overlay {
+                // The drop target is outlined the way a selection is, dashed while it is only a target.
+                if targeted {
+                    let stroke = StrokeStyle(lineWidth: 2, dash: [4, 3])
+                    if round { Circle().stroke(IndustrialUI.orange, style: stroke) }
+                    else { RoundedRectangle(cornerRadius: 8).stroke(IndustrialUI.orange, style: stroke) }
+                }
+            }
+    }
+}
+
+private struct KeyDropTarget: ViewModifier {
+    @ObservedObject var controller: DockController
+    let page: Int
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onDrop(of: [.plainText], isTargeted: $targeted) { providers in
+                draggedKey(from: providers) { source in
+                    controller.moveKey(source, to: source, onPage: page)
+                }
+            }
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 4).stroke(IndustrialUI.orange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                }
+            }
+    }
+}
+
+extension View {
+    /// Drag this key and drop other keys on it to swap them.
+    func keyDragDrop(key: Int, controller: DockController, round: Bool = false, onMoved: @escaping () -> Void) -> some View {
+        modifier(KeyDragDrop(key: key, controller: controller, round: round, onMoved: onMoved))
+    }
+    /// Drop a key here to swap it with the same key on `page`.
+    func keyDropTarget(controller: DockController, page: Int) -> some View {
+        modifier(KeyDropTarget(controller: controller, page: page))
     }
 }

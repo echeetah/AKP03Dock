@@ -91,3 +91,58 @@ knowing if they ever stop working:
   this preset uses.
 - Anything that misfires can be checked against Resolve's own
   **DaVinci Resolve → Keyboard Customization** panel, which is the only authority that matters.
+
+## Premiere Pro.json
+
+Same layout idea as the Resolve preset: two screens switched by the round buttons, the cut next to
+the large knob, identical knobs on both screens.
+
+- **Edit:** Trim L `Q` (ripple trim previous edit to playhead), Trim R `W`, Cut `⌘K` (add edit),
+  Extract `'`, Undo `⌘Z` (*hold* Redo `⇧⌘Z`), In `I` (*hold* Out `O`).
+- **Tools:** Select `V`, Razor `C`, Ripple edit `B`, Track select forward `A`, Lift `;`, Export `⌘M`.
+- **Knobs:** large — frame step `←`/`→`, press play `Space`; small left — zoom `=`/`-`, press zoom
+  to fit `\`; small right — pan the timeline (horizontal scroll), press marker `M`.
+
+The bundle id is `com.adobe.PremierePro.26`. Adobe changes it every year, so after importing, link the
+preset to your version with **⋯ → Choose App…**.
+
+## OBS Studio.json
+
+Uses the app's own OBS WebSocket actions, so it needs **OBS** set up in the app (the **OBS** key in
+the window header), not hotkeys in OBS.
+
+- Keys: Record, Stream, Mic mute (`Mic/Aux`), Scene 1 (`Scene`), Scene 2 (`Scene 2`), Desktop audio
+  mute (`Desktop Audio`). Rename the scenes and sources in the inspector to match yours.
+- Round buttons: play/pause, volume down, volume up. Large knob: system volume, press to mute.
+
+## Figma.json
+
+- Keys: Move `V`, Frame `F`, Rectangle `R`, Text `T`, Group `⌘G` (*hold* ungroup `⇧⌘G`),
+  Create component `⌥⌘K`.
+- Round buttons: Undo, Redo, Duplicate `⌘D`.
+- Knobs: large — zoom `⌘=`/`⌘-`, press zoom to fit `⇧1`; small left — pan vertically, press 100 %
+  `⇧0`; small right — pan sideways, press zoom to selection `⇧2`.
+
+## Ableton Live.json
+
+- Keys: Play `Space`, Arrangement record `F9`, Split `⌘E`, Duplicate `⌘D`, Consolidate `⌘J`,
+  Session/Arrangement view `Tab`.
+- Round buttons: Undo, Loop selection `⌘L`, back `←`.
+- Knobs: large — nudge `←`/`→`, press play; small left — zoom `=`/`-`, press zoom to selection `Z`;
+  small right — scroll the arrangement, press to switch view.
+
+## Making presets
+
+`make_presets.py` writes every preset except DaVinci Resolve, which was made in the app and exported.
+`testPresetsImportAndUseRealSymbols` imports every file here and checks every SF Symbol name.
+
+## Zoom.json
+
+- **MIC** (key 1) shows the microphone: live or muted where the Mac can read it, otherwise in use or
+  idle. Many audio interfaces (an Audient iD4, for one) have no software mute, so nothing can mute
+  them system-wide. Pressing it sends Zoom's own mute `⇧⌘A`, which works with any input. Devices that
+  do have a software mute can use the **Mic Mute** action instead, which mutes every app at once.
+- **CAM** (key 2) shows whether any app is using a camera; pressing it sends Zoom's video toggle `⇧⌘V`.
+- Share `⇧⌘S`, Chat `⇧⌘H`, Raise hand `⌥Y`, Leave `⌘W`.
+- Round buttons: speaker/gallery `⇧⌘W`, full screen `⇧⌘F`, mini window `⇧⌘M`. Large knob: system
+  volume, shown on the top-right key while it turns.

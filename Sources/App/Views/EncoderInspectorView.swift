@@ -87,7 +87,7 @@ public struct EncoderInspectorView: View {
                         .foregroundColor(IndustrialUI.ink)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(Color(white: 0.15))
+                        .background(IndustrialUI.panelHi)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(IndustrialUI.line, lineWidth: 1))
                         .cornerRadius(4)
                     }

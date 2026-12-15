@@ -1,0 +1,206 @@
+{
+  "appBundleIdentifier": "com.obsproject.obs-studio",
+  "createdAt": "2026-12-15T00:00:00Z",
+  "currentPageIndex": 0,
+  "id": "D8604A70-7FC9-4D44-BEED-9A4355AEA2D9",
+  "modifiedAt": "2026-12-15T00:00:00Z",
+  "name": "OBS Studio",
+  "pages": [
+    {
+      "buttons": {
+        "0": {
+          "action": {
+            "obs": {
+              "_0": {
+                "toggleRecord": {}
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "record.circle"
+            }
+          },
+          "title": "Record"
+        },
+        "1": {
+          "action": {
+            "obs": {
+              "_0": {
+                "toggleStream": {}
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "antenna.radiowaves.left.and.right"
+            }
+          },
+          "title": "Stream"
+        },
+        "2": {
+          "action": {
+            "obs": {
+              "_0": {
+                "toggleAudioMute": {
+                  "sourceName": "Mic/Aux"
+                }
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "mic.slash.fill"
+            }
+          },
+          "title": "Mic"
+        },
+        "3": {
+          "action": {
+            "obs": {
+              "_0": {
+                "switchScene": {
+                  "sceneName": "Scene"
+                }
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "1.square"
+            }
+          },
+          "title": "Scene 1"
+        },
+        "4": {
+          "action": {
+            "obs": {
+              "_0": {
+                "switchScene": {
+                  "sceneName": "Scene 2"
+                }
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "2.square"
+            }
+          },
+          "title": "Scene 2"
+        },
+        "5": {
+          "action": {
+            "obs": {
+              "_0": {
+                "toggleAudioMute": {
+                  "sourceName": "Desktop Audio"
+                }
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "speaker.slash.fill"
+            }
+          },
+          "title": "Desktop"
+        },
+        "6": {
+          "action": {
+            "mediaControl": {
+              "_0": "playPause"
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Play"
+        },
+        "7": {
+          "action": {
+            "mediaControl": {
+              "_0": "volumeDown"
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Vol -"
+        },
+        "8": {
+          "action": {
+            "mediaControl": {
+              "_0": "volumeUp"
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Vol +"
+        }
+      },
+      "encoders": {
+        "0": {
+          "clockwiseAction": {
+            "mediaControl": {
+              "_0": "volumeUp"
+            }
+          },
+          "counterClockwiseAction": {
+            "mediaControl": {
+              "_0": "volumeDown"
+            }
+          },
+          "pressAction": {
+            "mediaControl": {
+              "_0": "mute"
+            }
+          }
+        },
+        "1": {
+          "clockwiseAction": {
+            "none": {}
+          },
+          "counterClockwiseAction": {
+            "none": {}
+          },
+          "pressAction": {
+            "none": {}
+          }
+        },
+        "2": {
+          "clockwiseAction": {
+            "none": {}
+          },
+          "counterClockwiseAction": {
+            "none": {}
+          },
+          "pressAction": {
+            "none": {}
+          }
+        }
+      },
+      "id": "E8482082-AC8B-4E84-8070-DDEBC1535C19",
+      "name": "Stream"
+    }
+  ]
+}

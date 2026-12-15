@@ -1,4 +1,4 @@
-// <module id="Core.ImageRenderer" version="1.0.0" domain="DOM-RENDER" layer="LAY-ENGINE">
+// <module id="Core.ImageRenderer" version="1.1.0" domain="DOM-RENDER" layer="LAY-ENGINE">
 //   <purpose>Renders a key's image source (symbol, app icon, file, GIF, colour, widget) into the device's JPEG, with dither, badge, status dot and press animation.</purpose>
 //   <context>Draws into its own CGBitmapContext so it is safe off the main thread. The centering nudge applies only to images bound for the device.</context>
 //   <map>
@@ -7,10 +7,11 @@
 //     <symbol name="ImageRenderer.render">Render an `ImageSource` into JPEG data suitable for the specified device button</symbol>
 //     <symbol name="ImageRenderer.dithered">The same filter for an image that did not come through `render` (GIF frames)</symbol>
 //     <symbol name="ImageRenderer.drawWidget">public static func drawWidget(_ type: WidgetType, in rect: CGRect, size: Int) {</symbol>
+//     <symbol name="ImageRenderer.renderLevel">a transient level readout for a turning knob</symbol>
 //   </map>
 //   <invariant id="INV-RENDER-CELL-1" checks="REQ-RENDER-CELL-SIZE" accepts="EXP-RENDER-CELL-SIZE" proof="render.cell" logs="evidence"/>
 //   <invariant id="INV-RENDER-DITHER-1" checks="REQ-RENDER-DITHER" accepts="EXP-RENDER-DITHER" proof="render.dither" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — renderLevel for knob readouts]</changes>
 // </module>
 
 import Foundation
@@ -672,7 +673,62 @@ public struct ImageRenderer {
                          tagColor: track.isPlaying ? accent : dim, size: size)
             drawPanelLine(track.title, centerY: 0.52, color: theme.foreground.nsColor, size: size)
             drawPanelFooter(track.artist.uppercased(), size: size)
+        case .microphone:
+            // Live is what needs attention in a call, so it carries the accent. On an input the
+            // Mac cannot mute, the honest reading is whether an app is using the mic at all.
+            switch InputDevices.microphoneMuted() {
+            case .some(false):
+                drawPanelTop("MIC", "SYSTEM", tagColor: dim, size: size)
+                drawPanelReading("LIVE", color: accent, fontSize: s * 0.22, size: size)
+                drawPanelFooter("ALL APPS HEAR", size: size)
+            case .some(true):
+                drawPanelTop("MIC", "SYSTEM", tagColor: dim, size: size)
+                drawPanelReading("MUTE", color: theme.foreground.nsColor, fontSize: s * 0.22, size: size)
+                drawPanelFooter("ALL APPS", size: size)
+            case .none:
+                let on = InputDevices.microphoneInUse()
+                drawPanelTop("MIC", on ? "IN USE" : "IDLE", tagColor: on ? accent : dim, size: size)
+                drawPanelReading(on ? "ON" : "OFF", color: on ? accent : theme.foreground.nsColor,
+                                 fontSize: s * Panel.readingFont, size: size)
+                drawPanelFooter("NO MUTE", size: size)
+            }
+        case .camera:
+            let on = InputDevices.cameraInUse()
+            drawPanelTop("CAM", on ? "IN USE" : "IDLE", tagColor: on ? accent : dim, size: size)
+            drawPanelReading(on ? "ON" : "OFF", color: on ? accent : theme.foreground.nsColor,
+                             fontSize: s * Panel.readingFont, size: size)
+            drawPanelFooter(on ? "AN APP HAS IT" : "NO APP", size: size)
         }
+    }
+
+    /// A transient level readout — what a knob shows on a key while it turns: label, the value in
+    /// the dot-matrix face, the segmented bar. Same panel layout as the widgets, so it reads as one
+    /// of them. Muted shows "MUTE" and an empty bar.
+    public static func renderLevel(title: String, percentage: Double, muted: Bool, size: Int = defaultSize,
+                                   rotate: Bool = false) -> Data? {
+        let rect = CGRect(x: 0, y: 0, width: size, height: size)
+        guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        defer { NSGraphicsContext.current = previous }
+        let nudge = centeringNudge(for: size)
+        context.translateBy(x: nudge, y: nudge)
+        theme.widgetBackground.nsColor.setFill()
+        rect.insetBy(dx: -nudge * 2, dy: -nudge * 2).fill()
+
+        let accent = theme.clockAccent.nsColor
+        let value = max(0, min(100, percentage))
+        drawPanelTop(title, muted ? "MUTE" : "LEVEL", tagColor: muted ? accent : theme.secondaryForeground.nsColor, size: size)
+        drawPanelReading(muted ? "--" : "\(Int(value.rounded()))", color: muted ? theme.secondaryForeground.nsColor : theme.foreground.nsColor,
+                         fontSize: CGFloat(size) * Panel.readingFont, size: size)
+        drawPanelBar(percentage: muted ? 0 : value, accent: accent, size: size)
+        NSGraphicsContext.current?.flushGraphics()
+
+        guard var image = context.makeImage() else { return nil }
+        if rotate, let r = try? ImageEncoder.rotateImage90DegreesClockwise(image) { image = r }
+        return try? ImageEncoder.encodeToJPEG(image, quality: 0.9)
     }
 
     /// "UTC+2"-style label for the local zone — what the clock is actually showing.

@@ -78,6 +78,9 @@ public class ActionExecutor {
                 self?.onFolderBack?()
             }
 
+        case .microphoneMute:
+            InputDevices.toggleMicrophone()
+
         case .multiAction(let actions, let delayMs):
             executeMultiAction(actions: actions, delayMs: delayMs)
             
@@ -239,6 +242,12 @@ public class ActionExecutor {
     
     private func executeWidgetAction(_ widgetType: WidgetType) {
         switch widgetType {
+        case .microphone:
+            // The mic widget's own press is the obvious thing: mute or unmute.
+            InputDevices.toggleMicrophone()
+        case .camera:
+            // Nothing can switch another app's camera; the key only reports it.
+            break
         case .cpu, .ram, .disk:
             // Launch Activity Monitor
             launchApp(bundleIdentifier: "com.apple.ActivityMonitor")

@@ -1,9 +1,9 @@
-// <module id="App.SetupView" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
-//   <purpose>App preferences: idle sleep, icon dither, launch at login, boot logo.</purpose>
+// <module id="App.SetupView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
+//   <purpose>App preferences: idle sleep, appearance, icon dither, launch at login, boot logo.</purpose>
 //   <map>
 //     <symbol name="SetupView">App-level settings, in the same sheet frame as everything else. Replaces a system pop-up</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — appearance: dark, light, system]</changes>
 // </module>
 
 import SwiftUI
@@ -19,6 +19,8 @@ struct SetupView: View {
     @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
     @State private var idleSleepMinutes: Int = SettingsStore.shared.idleSleepMinutes
     @State private var ditherStyle: DitherStyle = SettingsStore.shared.ditherStyle
+
+    @AppStorage(IndustrialUI.appearanceKey) private var appearance = IndustrialUI.Appearance.dark.rawValue
 
     var body: some View {
         SheetChrome(micro: "AKP03Dock · Preferences", title: "Setup") {
@@ -36,6 +38,12 @@ struct SetupView: View {
                     .onChange(of: idleSleepMinutes) { newValue in
                         SettingsStore.shared.idleSleepMinutes = newValue
                         controller.refreshIdleTimer()
+                    }
+                }
+
+                FormField("Appearance") {
+                    SegmentGrid(IndustrialUI.Appearance.allCases.map(\.rawValue), selection: $appearance, columns: 3) {
+                        IndustrialUI.Appearance(rawValue: $0)?.label ?? $0
                     }
                 }
 
@@ -65,6 +73,7 @@ struct SetupView: View {
             .padding(20)
         }
         .frame(width: 420)
+        .id(appearance)
     }
 
     private func chooseBootLogo() {

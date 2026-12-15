@@ -1,0 +1,240 @@
+{
+  "appBundleIdentifier": "us.zoom.xos",
+  "createdAt": "2026-12-15T00:00:00Z",
+  "currentPageIndex": 0,
+  "id": "69D6042E-FA64-4D43-B810-67962006A19C",
+  "modifiedAt": "2026-12-15T00:00:00Z",
+  "name": "Zoom",
+  "pages": [
+    {
+      "buttons": {
+        "0": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 0,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "dynamicWidget": {
+              "_0": "Microphone"
+            }
+          },
+          "title": null
+        },
+        "1": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 9,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "dynamicWidget": {
+              "_0": "Camera"
+            }
+          },
+          "title": null
+        },
+        "2": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 1,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "rectangle.on.rectangle"
+            }
+          },
+          "title": "Share"
+        },
+        "3": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 4,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "bubble.left.fill"
+            }
+          },
+          "title": "Chat"
+        },
+        "4": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 16,
+                "option": true,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "hand.raised.fill"
+            }
+          },
+          "title": "Hand"
+        },
+        "5": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 13,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "phone.down.fill"
+            }
+          },
+          "title": "Leave"
+        },
+        "6": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 13,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "View"
+        },
+        "7": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 3,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Full"
+        },
+        "8": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 46,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Mini"
+        }
+      },
+      "encoders": {
+        "0": {
+          "clockwiseAction": {
+            "mediaControl": {
+              "_0": "volumeUp"
+            }
+          },
+          "counterClockwiseAction": {
+            "mediaControl": {
+              "_0": "volumeDown"
+            }
+          },
+          "pressAction": {
+            "mediaControl": {
+              "_0": "mute"
+            }
+          }
+        },
+        "1": {
+          "clockwiseAction": {
+            "none": {}
+          },
+          "counterClockwiseAction": {
+            "none": {}
+          },
+          "pressAction": {
+            "none": {}
+          }
+        },
+        "2": {
+          "clockwiseAction": {
+            "none": {}
+          },
+          "counterClockwiseAction": {
+            "none": {}
+          },
+          "pressAction": {
+            "none": {}
+          }
+        }
+      },
+      "id": "A6C8BA6B-2EFE-4DCC-8A21-2431CB62BD9F",
+      "name": "Meeting"
+    }
+  ]
+}

@@ -9,6 +9,16 @@ have already bitten this project once.
 
 ---
 
+
+**`DockController` is one class in five files.** The class (`DockController.swift`) holds its state,
+components, start-up and error reporting. Extensions hold the behaviour:
+- `+Input` — key and knob events, long press, the waking press;
+- `+Rendering` — the deck, previews, the press animation, knob readouts, re-initialisation;
+- `+Profiles` — auto-switching, pages, folders, edits, key moves, undo and versions;
+- `+Lifecycle` — idle sleep, sleep/wake, brightness, boot logo.
+
+Swift extensions cannot hold stored properties, so any new state goes in the class itself, in the
+section marked for it.
 ## What this is
 
 A lightweight native macOS replacement for AJAZZ's official 1.4 GB "Stream Dock" app, driving

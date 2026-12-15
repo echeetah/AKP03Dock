@@ -1,0 +1,313 @@
+{
+  "appBundleIdentifier": "com.figma.Desktop",
+  "createdAt": "2026-12-15T00:00:00Z",
+  "currentPageIndex": 0,
+  "id": "E7C870E8-B746-4A00-9D74-B1C35E64F723",
+  "modifiedAt": "2026-12-15T00:00:00Z",
+  "name": "Figma",
+  "pages": [
+    {
+      "buttons": {
+        "0": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 9,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "cursorarrow"
+            }
+          },
+          "title": "Move"
+        },
+        "1": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 3,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "number"
+            }
+          },
+          "title": "Frame"
+        },
+        "2": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 15,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "rectangle"
+            }
+          },
+          "title": "Rect"
+        },
+        "3": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 17,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "textformat"
+            }
+          },
+          "title": "Text"
+        },
+        "4": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 5,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "square.on.square"
+            }
+          },
+          "longPressAction": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 5,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "title": "Group"
+        },
+        "5": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 40,
+                "option": true,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "diamond"
+            }
+          },
+          "title": "Component"
+        },
+        "6": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 6,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Undo"
+        },
+        "7": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 6,
+                "option": false,
+                "shift": true
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Redo"
+        },
+        "8": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 2,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Dup"
+        }
+      },
+      "encoders": {
+        "0": {
+          "clockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 24,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 27,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 18,
+                "option": false,
+                "shift": true
+              }
+            }
+          }
+        },
+        "1": {
+          "clockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "down"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "up"
+                }
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 29,
+                "option": false,
+                "shift": true
+              }
+            }
+          }
+        },
+        "2": {
+          "clockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "right"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "left"
+                }
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 19,
+                "option": false,
+                "shift": true
+              }
+            }
+          }
+        }
+      },
+      "id": "16E80957-34F3-44CB-A27A-36C141FE084A",
+      "name": "Design"
+    }
+  ]
+}

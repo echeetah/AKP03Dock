@@ -1,9 +1,9 @@
-// <module id="App.MockupSnapshot" version="1.1.0" domain="DOM-TOOLING" layer="LAY-UI">
+// <module id="App.MockupSnapshot" version="1.2.0" domain="DOM-TOOLING" layer="LAY-UI">
 //   <purpose>Diagnostics: render the mockup, the window or a sheet to PNG without a device (--render-mockup, --render-window).</purpose>
 //   <map>
 //     <symbol name="MockupSnapshot">Renders the hardware mockup to a PNG, with no window and no device</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — sheets render at their fitting height]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — sheets render at their fitting height] [v1.2.0 — --profile/--page for the window]</changes>
 // </module>
 
 import SwiftUI
@@ -103,8 +103,16 @@ enum MockupSnapshot {
         let controller = DockController()
         try? controller.profileManager.loadProfiles()
         controller.profiles = controller.profileManager.profiles
-        controller.activeProfile = controller.profileManager.activeProfile
-        controller.activePage = controller.activeProfile?.pages.first
+        let named = value(after: "--profile").flatMap { name in
+            controller.profiles.first { $0.name.localizedCaseInsensitiveContains(name) }
+        }
+        controller.activeProfile = named ?? controller.profileManager.activeProfile
+        let pageIndex = value(after: "--page").flatMap(Int.init).map { $0 - 1 } ?? 0
+        if var p = controller.activeProfile, p.pages.indices.contains(pageIndex) {
+            p.currentPageIndex = pageIndex
+            controller.activeProfile = p
+        }
+        controller.activePage = controller.activeProfile.flatMap { $0.pages.indices.contains(pageIndex) ? $0.pages[pageIndex] : $0.pages.first }
 
         // `--sheet obs|symbols|setup` draws one of the sheets instead of the main window.
         let root: AnyView
@@ -116,6 +124,7 @@ enum MockupSnapshot {
         case "symbols": root = AnyView(SymbolBrowserView { _ in }); size = NSSize(width: 440, height: 520)
         default: root = AnyView(SettingsView(controller: controller))
         }
+        if let h = value(after: "--height").flatMap(Double.init) { size.height = h }
         let host = NSHostingView(rootView: root)
         // Sheets take their own height: a fixed guess left white bands above and below.
         if value(after: "--sheet") != nil {
@@ -124,7 +133,7 @@ enum MockupSnapshot {
         }
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: [.titled], backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: IndustrialUI.isLight ? .aqua : .darkAqua)
         window.contentView = host
         host.frame = NSRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()

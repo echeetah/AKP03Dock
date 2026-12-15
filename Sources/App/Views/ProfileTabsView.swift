@@ -1,9 +1,9 @@
-// <module id="App.ProfileTabsView" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.ProfileTabsView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>Profile tabs above the mockup with the add and profile-action panels.</purpose>
 //   <map>
 //     <symbol name="ProfileTabsView">Profiles as tabs sitting directly on top of the device mockup</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — version history in the profile panel]</changes>
 // </module>
 
 import SwiftUI
@@ -156,6 +156,24 @@ struct ProfileTabsView: View {
                     }
                 }
             }
+            if index == controller.activeProfileIndex {
+                let versions = controller.versions()
+                FormField("Versions · \(versions.count)") {
+                    if versions.isEmpty {
+                        FormNote("Saved automatically, at most one a minute while you edit.")
+                    } else {
+                        VStack(spacing: 4) {
+                            ForEach(versions.prefix(6), id: \.url) { v in
+                                Button(Self.versionLabel(v.date)) {
+                                    actionsForProfile = nil
+                                    controller.restoreVersion(v.url)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+            }
             if controller.profiles.count > 1 {
                 // Two steps, in place: deleting a profile cannot be undone, and a dialog would
                 // be one more system window in the wrong style.
@@ -171,6 +189,18 @@ struct ProfileTabsView: View {
                 .buttonStyle(.industrialDestructive)
             }
         }
+    }
+
+    /// "TODAY 18:42", "YESTERDAY 09:10" or "12 DEC 18:42" for a version; "SAVED COPY" for a
+    /// backup whose name carries no time (one made by hand).
+    static func versionLabel(_ date: Date?) -> String {
+        guard let date = date else { return "Saved copy" }
+        let time = DateFormatter(); time.dateFormat = "HH:mm"
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "Today \(time.string(from: date))" }
+        if cal.isDateInYesterday(date) { return "Yesterday \(time.string(from: date))" }
+        let day = DateFormatter(); day.dateFormat = "d MMM HH:mm"
+        return day.string(from: date)
     }
 
     // MARK: Sheet

@@ -124,4 +124,8 @@
   <expectation id="EXP-UI-PREVIEW-STABLE" req="REQ-UI-PREVIEW-STABLE" kind="planned">
     <statement>Covered by testPreviewFingerprintIsStableAndChangesWithTheConfig (Core.ViewIdentity.fingerprint); the test fails if the sorted-keys fix is removed.</statement>
   </expectation>
+  <expectation id="EXP-ACT-KNOB-LEVEL" req="REQ-ACT-KNOB-LEVEL" kind="manual">
+    <statement>testKnobLevelReadout covers the key mapping and the readout image; on hardware each turn of a volume knob leaves a knob.level record.</statement>
+    <evidence kind="log" event="knob.level" min_records="1" relation="verdict pass"/>
+  </expectation>
 </expectations>

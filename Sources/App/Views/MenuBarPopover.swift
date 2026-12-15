@@ -19,6 +19,8 @@ struct MenuBarPopover: View {
     @ObservedObject var controller: DockController
     let openConfigurator: () -> Void
 
+    @AppStorage(IndustrialUI.appearanceKey) private var appearance = IndustrialUI.Appearance.dark.rawValue
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             display
@@ -67,7 +69,8 @@ struct MenuBarPopover: View {
         .frame(width: 320)
         .background(IndustrialUI.win)
         .industrialPanelDefaults()
-        .preferredColorScheme(.dark)
+        .id(appearance)
+        .preferredColorScheme(IndustrialUI.colorScheme)
     }
 
     // MARK: - Display
@@ -81,17 +84,17 @@ struct MenuBarPopover: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(String(format: "%02d", page))
                     .font(AppFonts.dot(46, weight: .black))
-                    .foregroundColor(IndustrialUI.ink)
+                    .foregroundColor(IndustrialUI.screenInk)
                 Text(String(format: "/%02d", pages))
                     .font(AppFonts.dot(18, weight: .black))
-                    .foregroundColor(IndustrialUI.dim)
+                    .foregroundColor(IndustrialUI.screenDim)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
                     Text((profile?.name ?? "No profile").uppercased())
                         .font(AppFonts.label(10, weight: .bold))
-                        .foregroundColor(profile?.appBundleIdentifier != nil ? IndustrialUI.orange : IndustrialUI.ink)
+                        .foregroundColor(profile?.appBundleIdentifier != nil ? IndustrialUI.screenAccent : IndustrialUI.screenInk)
                         .lineLimit(1)
-                    MicroText(profile?.appBundleIdentifier != nil ? "Auto profile" : "Page")
+                    MicroText(profile?.appBundleIdentifier != nil ? "Auto profile" : "Page", color: IndustrialUI.screenDim)
                 }
             }
             HStack {
@@ -99,14 +102,14 @@ struct MenuBarPopover: View {
                     StatusFlag("HID", on: controller.isConnected),
                     StatusFlag("AWAKE", on: controller.isConnected && !controller.isSleeping),
                     StatusFlag("AX", on: controller.isAccessibilityGranted),
-                ])
+                ], onScreen: true)
                 Spacer()
-                MicroText(deviceLine)
+                MicroText(deviceLine, color: IndustrialUI.screenDim)
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Color.black))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(IndustrialUI.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 4).fill(IndustrialUI.screen))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(IndustrialUI.screenFaint, lineWidth: 1))
     }
 
     private var deviceLine: String {

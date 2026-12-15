@@ -1,0 +1,304 @@
+{
+  "appBundleIdentifier": "com.ableton.live",
+  "createdAt": "2026-12-15T00:00:00Z",
+  "currentPageIndex": 0,
+  "id": "68E9F33B-87C1-4222-B5ED-FFF27E1FA298",
+  "modifiedAt": "2026-12-15T00:00:00Z",
+  "name": "Ableton Live",
+  "pages": [
+    {
+      "buttons": {
+        "0": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 49,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "playpause.fill"
+            }
+          },
+          "title": "Play"
+        },
+        "1": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 101,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "record.circle"
+            }
+          },
+          "title": "Record"
+        },
+        "2": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 14,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "scissors"
+            }
+          },
+          "title": "Split"
+        },
+        "3": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 2,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "plus.square.on.square"
+            }
+          },
+          "title": "Duplicate"
+        },
+        "4": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 38,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "rectangle.compress.vertical"
+            }
+          },
+          "title": "Consolidate"
+        },
+        "5": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 48,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "sfSymbol": {
+              "name": "rectangle.split.2x1"
+            }
+          },
+          "title": "View"
+        },
+        "6": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 6,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Undo"
+        },
+        "7": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": true,
+                "control": false,
+                "keyCode": 37,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Loop"
+        },
+        "8": {
+          "action": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 123,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "imageSource": {
+            "generated": {
+              "color": {
+                "b": 0,
+                "g": 0,
+                "r": 0
+              }
+            }
+          },
+          "title": "Back"
+        }
+      },
+      "encoders": {
+        "0": {
+          "clockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 124,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 123,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 49,
+                "option": false,
+                "shift": false
+              }
+            }
+          }
+        },
+        "1": {
+          "clockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 24,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 27,
+                "option": false,
+                "shift": false
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 6,
+                "option": false,
+                "shift": false
+              }
+            }
+          }
+        },
+        "2": {
+          "clockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "right"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction": {
+            "mouse": {
+              "_0": {
+                "scroll": {
+                  "amount": 5,
+                  "direction": "left"
+                }
+              }
+            }
+          },
+          "pressAction": {
+            "hotkey": {
+              "_0": {
+                "command": false,
+                "control": false,
+                "keyCode": 48,
+                "option": false,
+                "shift": false
+              }
+            }
+          }
+        }
+      },
+      "id": "1CF76F39-9A8F-4FEF-AF10-76D897A8A1B3",
+      "name": "Arrange"
+    }
+  ]
+}

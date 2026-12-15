@@ -6,18 +6,26 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `ActionExecutor.swift` `Core.ActionExecutor` [DOM-ACTIONS LAY-IO] — Performs actions: synthetic keystrokes and mouse events, launching apps, URLs, media keys, shell commands, Shortcuts, OBS calls.
 - `Animation/GIFAnimator.swift` `Core.GIFAnimator` [DOM-RENDER LAY-ENGINE] — Plays animated GIFs on keys at each frame's own delay.
 - `DeckFaceLayout.swift` `Core.DeckFaceLayout` [DOM-RENDER LAY-MODEL] — Physical geometry of the AKP03E face in millimetres, used to draw the configurator mockup.
-- `DockController.swift` `Core.DockController` [DOM-LIFECYCLE LAY-ENGINE] — Central controller: device lifecycle, active profile and page, input handling with long press, rendering to the device, idle sleep, auto-switching by frontmost app.
-  - INV-PROF-AUTOSWITCH-1 → REQ-PROF-AUTOSWITCH / EXP-PROF-AUTOSWITCH (proof `profile.autoswitch`): The profile on the deck belongs to the frontmost app or to no app: an app profile is switched to when its app comes forw
-  - INV-PROF-PAGE-REFS-1 → REQ-PROF-PAGE-REFS / EXP-PROF-PAGE-REFS (proof `page.references-remapped`): Deleting a page keeps every page link in actions (switch page, open folder, inside multi-actions and long presses) point
+- `DockController+Input.swift` `Core.DockController.Input` [DOM-ACTIONS LAY-ENGINE] — Key and knob events from the deck: press/release pairing into actions, long press, the press that wakes a sleeping deck, knob actions.
   - INV-LIFE-DISCONNECT-1 → REQ-LIFE-DISCONNECT-CLEAN / EXP-LIFE-DISCONNECT-CLEAN (proof `device.disconnect-cleared`): When the device goes away, widget and GIF updates stop and every pending long press is cancelled, so no hold action runs
   - INV-ACT-LONGPRESS-1 → REQ-ACT-LONGPRESS / EXP-ACT-LONGPRESS (proof `key.trigger`): With a long press bound, holding 0.5 s runs the long action and the release runs nothing; a shorter press runs the prima
-  - INV-LIFE-SLEEP-1 → REQ-LIFE-SLEEP / EXP-LIFE-SLEEP (proof `device.slept`): System or display sleep blanks the deck and stops live updates.
   - INV-LIFE-IDLE-WAKE-1 → REQ-LIFE-IDLE-WAKE-PRESS / EXP-LIFE-IDLE-WAKE-PRESS (proof `key.wake-swallowed`): With idle sleep on, the deck goes dark after the chosen minutes without input, and the press that wakes it does not fire
+- `DockController+Lifecycle.swift` `Core.DockController.Lifecycle` [DOM-LIFECYCLE LAY-ENGINE] — Idle sleep, sleep/wake of the deck, brightness, shutdown on quit, boot logo.
+- `DockController+Profiles.swift` `Core.DockController.Profiles` [DOM-PROFILES LAY-ENGINE] — Profiles and pages from the controller side: auto-switching by frontmost app, pages and folders, key edits and moves, undo and versions, page-link remapping, import/export.
+  - INV-PROF-AUTOSWITCH-1 → REQ-PROF-AUTOSWITCH / EXP-PROF-AUTOSWITCH (proof `profile.autoswitch`): The profile on the deck belongs to the frontmost app or to no app: an app profile is switched to when its app comes forw
+  - INV-PROF-PAGE-REFS-1 → REQ-PROF-PAGE-REFS / EXP-PROF-PAGE-REFS (proof `page.references-remapped`): Deleting a page keeps every page link in actions (switch page, open folder, inside multi-actions and long presses) point
+- `DockController+Rendering.swift` `Core.DockController.Rendering` [DOM-RENDER LAY-ENGINE] — Everything drawn on the deck and in previews: render plans, page renders, press animation, knob level readouts, status dots, device re-initialisation.
+  - INV-ACT-KNOB-LEVEL-1 → REQ-ACT-KNOB-LEVEL / EXP-ACT-KNOB-LEVEL (proof `knob.level`): A knob that changes the system volume shows the resulting level on the display key nearest it for 1.5 s after the last t
   - INV-LIFE-RESTORE-1 → REQ-LIFE-RESTORE / EXP-LIFE-RESTORE (proof `device.restored`): On connect and on wake the deck is initialised, cleared of boot-logo remnants, set to the stored brightness and repainte
+- `DockController.swift` `Core.DockController` [DOM-LIFECYCLE LAY-ENGINE] — Central controller: device lifecycle, active profile and page, input handling with long press, rendering to the device, idle sleep, auto-switching by frontmost app.
+  - INV-LIFE-SLEEP-1 → REQ-LIFE-SLEEP / EXP-LIFE-SLEEP (proof `device.slept`): System or display sleep blanks the deck and stops live updates.
 - `ImageRenderer.swift` `Core.ImageRenderer` [DOM-RENDER LAY-ENGINE] — Renders a key's image source (symbol, app icon, file, GIF, colour, widget) into the device's JPEG, with dither, badge, status dot and press animation.
   - INV-RENDER-CELL-1 → REQ-RENDER-CELL-SIZE / EXP-RENDER-CELL-SIZE (proof `render.cell`): Every key image is rendered at the connected model's cell size (60 for AKP03/E/R), rotated when the model needs it.
   - INV-RENDER-DITHER-1 → REQ-RENDER-DITHER / EXP-RENDER-DITHER (proof `render.dither`): Icons are reduced to the theme palette (ink, backdrop, accent) by the chosen ordered dither; 'Original' leaves them as t
+- `InputDevices.swift` `Core.InputDevices` [DOM-WIDGETS LAY-IO] — System microphone mute and camera-in-use state, for the meeting keys: a mute that works in every app, and indicators that report the real state.
 - `Integrations/OBS/OBSClient.swift` `Core.OBSClient` [DOM-OBS LAY-IO] — OBS WebSocket v5 client: connect, authenticate, track recording/streaming/scene/mute, send requests.
+- `KeyArrangement.swift` `Core.KeyArrangement` [DOM-PROFILES LAY-MODEL] — Rearranging keys: swapping two keys on a page or across pages, as drag and drop in the mockup does.
+- `KeyNames.swift` `Core.KeyNames` [DOM-ACTIONS LAY-MODEL] — Human names for macOS virtual key codes and hotkeys: "⌘⇧[" instead of "33 with command and shift".
 - `KeychainHelper.swift` `Core.KeychainHelper` [DOM-OBS LAY-IO] — Stores small secrets (the OBS password) in the macOS Keychain.
 - `Models/Models.swift` `Core.Models` [DOM-PROFILES LAY-MODEL] — Profile, page, button, encoder and action types and their JSON form.
 - `ProfileManager.swift` `Core.ProfileManager` [DOM-PROFILES LAY-IO] — Loads, saves, backs up, imports, exports and deletes profiles on disk.
@@ -28,6 +36,7 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `SettingsStore.swift` `Core.SettingsStore` [DOM-PROFILES LAY-IO] — App-wide settings in UserDefaults (brightness, theme, dither, idle sleep, OBS host/port) and the OBS password via the Keychain.
   - INV-SETTINGS-BRIGHTNESS-1 → REQ-SETTINGS-BRIGHTNESS / EXP-SETTINGS-BRIGHTNESS (proof `settings.brightness`): Brightness is stored clamped to 0…100 and reads back unchanged, including 0.
 - `StatusMonitor.swift` `Core.StatusMonitor` [DOM-LIFECYCLE LAY-IO] — Watches the frontmost app, app launches/quits, system and display sleep/wake, and Accessibility permission.
+- `SystemVolume.swift` `Core.SystemVolume` [DOM-WIDGETS LAY-IO] — Reads the system output volume and mute state, for the level a knob shows on a key while it turns.
 - `Theme.swift` `Core.Theme` [DOM-RENDER LAY-MODEL] — The deck palette and the icon dither styles.
 - `ViewIdentity.swift` `Core.ViewIdentity` [DOM-UI LAY-MODEL] — Identity values the configurator keys its views on: the fingerprint that decides when a key preview re-renders, and the identity that decides when the inspector reloads.
 - `Widgets/DockBadgeReader.swift` `Core.DockBadgeReader` [DOM-WIDGETS LAY-IO] — Reads app notification badges from the Dock's accessibility tree.

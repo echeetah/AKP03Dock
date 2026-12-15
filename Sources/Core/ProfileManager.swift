@@ -1,4 +1,4 @@
-// <module id="Core.ProfileManager" version="1.0.0" domain="DOM-PROFILES" layer="LAY-IO">
+// <module id="Core.ProfileManager" version="1.1.0" domain="DOM-PROFILES" layer="LAY-IO">
 //   <purpose>Loads, saves, backs up, imports, exports and deletes profiles on disk.</purpose>
 //   <context>One file per profile named by UUID. The folder is injectable so tests never touch the user's profiles. Backups keep the 10 newest versions per profile.</context>
 //   <map>
@@ -11,12 +11,16 @@
 //     <symbol name="ProfileManager.deleteProfile">Delete a profile</symbol>
 //     <symbol name="ProfileManager.switchProfile">Switch to a profile by index</symbol>
 //     <symbol name="ProfileManager.profileForApp">Find a profile matching a given app bundle identifier for auto-switching</symbol>
+//     <symbol name="ProfileManager.undoCount">undo steps available for one profile</symbol>
+//     <symbol name="ProfileManager.popUndo">take the newest undo step of one profile</symbol>
+//     <symbol name="ProfileManager.loadBackup">read one backup file</symbol>
+//     <symbol name="ProfileManager.backupDate">when a backup was taken, from its file name</symbol>
 //   </map>
 //   <invariant id="INV-PROF-CORRUPT-SKIP-1" checks="REQ-PROF-CORRUPT-SKIP" accepts="EXP-PROF-CORRUPT-SKIP" proof="profile.corrupt-skipped" logs="evidence"/>
 //   <invariant id="INV-PROF-LOAD-VALID-1" checks="REQ-PROF-LOAD-VALID" accepts="EXP-PROF-LOAD-VALID" proof="profile.normalised" logs="evidence"/>
 //   <invariant id="INV-PROF-BACKUP-1" checks="REQ-PROF-BACKUP" accepts="EXP-PROF-BACKUP" proof="profile.backup" logs="evidence"/>
 //   <invariant id="INV-PROF-IMPORT-1" checks="REQ-PROF-IMPORT-IDENTITY" accepts="EXP-PROF-IMPORT-IDENTITY" proof="profile.import-identity" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — undo stack, backups at most once a minute, version restore]</changes>
 // </module>
 
 import HID
@@ -55,6 +59,9 @@ public class ProfileManager {
     /// this is a shallow undo history, not an archive — enough to recover from "I just wrecked
     /// this profile" without unbounded growth.
     private static let backupsPerProfile = 10
+
+    /// Minimum time between two automatic backups of the same profile.
+    static let backupInterval: TimeInterval = 60
 
     /// - Parameter directory: where profiles live. nil = the user's
     ///   `~/Library/Application Support/AKP03Dock/Profiles`. Tests pass a temporary folder: they
@@ -127,7 +134,15 @@ public class ProfileManager {
     }
 
     /// Save a profile to disk.
-    public func saveProfile(_ profile: Profile) throws {
+    /// - Parameter recordUndo: push the version being replaced onto the undo stack. Off when
+    ///   the save *is* an undo. Saves that only change the current page or the timestamp are
+    ///   never recorded, so ⌘Z does not "undo" flipping pages.
+    public func saveProfile(_ profile: Profile, recordUndo: Bool = true) throws {
+        if recordUndo, let old = profiles.first(where: { $0.id == profile.id }), !Self.sameContent(old, profile) {
+            undoStack.append(old)
+            if undoStack.count > Self.undoLimit { undoStack.removeFirst(undoStack.count - Self.undoLimit) }
+            onUndoChanged?()
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -158,8 +173,15 @@ public class ProfileManager {
     ///
     /// Failures here are logged and swallowed on purpose: not being able to write a backup must
     /// never stop the user from saving their actual work.
-    private func backUpExistingFile(at url: URL, profileID: UUID) {
+    ///
+    /// At most one backup per profile per `backupInterval`, unless `force` (a delete). Typing a
+    /// key title saves on every keystroke; without the interval those saves pushed every
+    /// meaningful version out of the ten kept, and the version list was a list of keystrokes.
+    /// Step-by-step undo is the in-memory undo stack's job.
+    private func backUpExistingFile(at url: URL, profileID: UUID, force: Bool = false) {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        if !force, let newest = backups(for: profileID).first.flatMap(Self.backupDate),
+           Date().timeIntervalSince(newest) < Self.backupInterval { return }
 
         let stamp = ISO8601DateFormatter.backupStamp.string(from: Date())
         let destination = backupsDirectory
@@ -197,6 +219,51 @@ public class ProfileManager {
     }
 
     /// Snapshots of one profile, newest first. Each is a full profile JSON.
+    // MARK: - Undo and versions
+
+    /// Previous versions of edited profiles, newest last, kept in memory for ⌘Z.
+    public private(set) var undoStack: [Profile] = []
+    private static let undoLimit = 50
+    /// Called whenever the undo stack changes.
+    public var onUndoChanged: (() -> Void)?
+
+    /// How many steps can be undone for one profile.
+    public func undoCount(for profileID: UUID) -> Int {
+        undoStack.filter { $0.id == profileID }.count
+    }
+
+    /// Removes and returns the newest undo step of one profile.
+    public func popUndo(for profileID: UUID) -> Profile? {
+        guard let i = undoStack.lastIndex(where: { $0.id == profileID }) else { return nil }
+        let p = undoStack.remove(at: i)
+        onUndoChanged?()
+        return p
+    }
+
+    /// Same keys, pages, name and app link — ignoring the current page and timestamps.
+    static func sameContent(_ a: Profile, _ b: Profile) -> Bool {
+        func key(_ p: Profile) -> Data? {
+            let e = JSONEncoder(); e.outputFormatting = .sortedKeys
+            var q = p; q.currentPageIndex = 0; q.modifiedAt = .distantPast
+            return try? e.encode(q)
+        }
+        return key(a) == key(b)
+    }
+
+    /// Reads one backup file. Its id must be the profile's: restoring never changes identity.
+    public func loadBackup(_ url: URL) throws -> Profile {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return Self.normalised(try decoder.decode(Profile.self, from: Data(contentsOf: url)))
+    }
+
+    /// When a backup was taken, from its file name (`<id>-<stamp>.json`).
+    public static func backupDate(_ url: URL) -> Date? {
+        let name = url.deletingPathExtension().lastPathComponent
+        guard name.count > 37 else { return nil }
+        return ISO8601DateFormatter.backupStamp.date(from: String(name.dropFirst(37)))
+    }
+
     public func backups(for profileID: UUID) -> [URL] {
         guard let all = try? FileManager.default.contentsOfDirectory(
             at: backupsDirectory, includingPropertiesForKeys: nil) else { return [] }
@@ -254,7 +321,7 @@ public class ProfileManager {
         let url = profilesDirectory.appendingPathComponent("\(profile.id.uuidString).json")
         // Deleting is the one change that used to leave nothing behind: backups were only made
         // when a profile was overwritten. Keep a copy so a mistaken delete is recoverable.
-        backUpExistingFile(at: url, profileID: profile.id)
+        backUpExistingFile(at: url, profileID: profile.id, force: true)
         try FileManager.default.removeItem(at: url)
         profiles.remove(at: index)
         

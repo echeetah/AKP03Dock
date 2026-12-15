@@ -8,9 +8,9 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `MenuBarIcon.swift` `App.MenuBarIcon` [DOM-UI LAY-UI] — Template image for the menu bar: the deck face in outline.
 - `MockupSnapshot.swift` `App.MockupSnapshot` [DOM-TOOLING LAY-UI] — Diagnostics: render the mockup, the window or a sheet to PNG without a device (--render-mockup, --render-window).
 - `Views/ButtonInspectorView.swift` `App.ButtonInspectorView` [DOM-UI LAY-UI] — Inspector for a key or side button: display mode, widget, action, long press.
-- `Views/DeckPreviewView.swift` `App.DeckPreviewView` [DOM-UI LAY-UI] — The clickable mockup of the deck and the page strip.
+- `Views/DeckPreviewView.swift` `App.DeckPreviewView` [DOM-UI LAY-UI] — The clickable mockup of the deck and the page strip; keys can be dragged onto each other or onto a page number to swap.
 - `Views/EncoderInspectorView.swift` `App.EncoderInspectorView` [DOM-UI LAY-UI] — Inspector for a knob: rotate left/right and press actions.
-- `Views/HotkeyEditorView.swift` `App.HotkeyEditorView` [DOM-UI LAY-UI] — Shared editor for a hotkey: modifier keys and key code.
+- `Views/HotkeyEditorView.swift` `App.HotkeyEditorView` [DOM-UI LAY-UI] — Shared editor for a hotkey: record it by pressing it, or set modifiers and key code by hand.
 - `Views/IndustrialUIComponents.swift` `App.IndustrialUIComponents` [DOM-UI LAY-UI] — Design tokens and controls of the industrial panel style: key grids, fields, flags, dot level, sheets.
 - `Views/KeyPreviewImage.swift` `App.KeyPreviewImage` [DOM-UI LAY-UI] — Live image of one key in the mockup, from the same renderer as the device.
 - `Views/MenuBarPopover.swift` `App.MenuBarPopover` [DOM-UI LAY-UI] — The menu bar panel: page readout, live key strip, profiles, pages, brightness, commands.
@@ -18,5 +18,5 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `Views/OBSConfigView.swift` `App.OBSConfigView` [DOM-UI LAY-UI] — OBS connection sheet.
 - `Views/ProfileTabsView.swift` `App.ProfileTabsView` [DOM-UI LAY-UI] — Profile tabs above the mockup with the add and profile-action panels.
 - `Views/SettingsView.swift` `App.SettingsView` [DOM-UI LAY-UI] — The configurator window: header with device flags, mockup with tabs, inspector.
-- `Views/SetupView.swift` `App.SetupView` [DOM-UI LAY-UI] — App preferences: idle sleep, icon dither, launch at login, boot logo.
+- `Views/SetupView.swift` `App.SetupView` [DOM-UI LAY-UI] — App preferences: idle sleep, appearance, icon dither, launch at login, boot logo.
 - `Views/SymbolBrowserView.swift` `App.SymbolBrowserView` [DOM-UI LAY-UI] — Searchable curated grid of SF Symbols.

@@ -1,10 +1,10 @@
-// <module id="App.SettingsView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.SettingsView" version="1.2.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>The configurator window: header with device flags, mockup with tabs, inspector.</purpose>
 //   <context>The inspector's identity includes the active profile and page so it reloads after switches and after profiles load.</context>
 //   <map>
 //     <symbol name="SettingsView">public struct SettingsView: View {</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — identity logic moved to Core.ViewIdentity]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — identity logic moved to Core.ViewIdentity] [v1.2.0 — UNDO key, ⌘Z]</changes>
 // </module>
 
 import SwiftUI
@@ -20,6 +20,9 @@ public struct SettingsView: View {
     public init(controller: DockController) {
         self.controller = controller
     }
+
+    /// The configurator's look; a change rebuilds the window so every token is read again.
+    @AppStorage(IndustrialUI.appearanceKey) private var appearance = IndustrialUI.Appearance.dark.rawValue
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -108,7 +111,8 @@ public struct SettingsView: View {
             .padding(20)
         }
         .background(IndustrialUI.bg)
-        .preferredColorScheme(.dark)
+        .id(appearance)
+        .preferredColorScheme(IndustrialUI.colorScheme)
         .frame(minWidth: 960, minHeight: 600)
         .sheet(isPresented: $showingOBSSheet) {
             OBSConfigView(obsClient: controller.obsClient)
@@ -124,7 +128,7 @@ public struct SettingsView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 2) {
-                MicroText("AKP03Dock · Stream Dock Configurator")
+                MicroText("AKP03Dock · Configurator")
                 Text("AKP03 DOCK")
                     .font(AppFonts.dot(22, weight: .black))
                     .tracking(1.8)
@@ -154,6 +158,10 @@ public struct SettingsView: View {
             HStack(spacing: 6) {
                 headerKey(controller.isSleeping ? "WAKE" : "SLEEP") { controller.toggleSleep() }
                     .disabled(!controller.isConnected)
+                headerKey(controller.undoCount > 0 ? "UNDO \(controller.undoCount)" : "UNDO") { controller.undo() }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(controller.undoCount == 0)
+                    .help("Undo the last change to this profile (⌘Z)")
                 headerKey("REDRAW") { controller.renderCurrentPage() }
                     .disabled(!controller.isConnected)
                 headerKey("OBS") { showingOBSSheet = true }
@@ -179,6 +187,8 @@ public struct SettingsView: View {
                 .font(AppFonts.label(9.5, weight: .bold))
                 .tracking(0.6)
                 .foregroundColor(IndustrialUI.ink)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 9)
                 .frame(height: 24)
                 .background(RoundedRectangle(cornerRadius: 4).fill(IndustrialUI.panelHi))

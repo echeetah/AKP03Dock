@@ -43,6 +43,10 @@ public enum WidgetType: String, Codable, Sendable, CaseIterable {
     case battery = "Battery"
     /// Currently playing track from Music.app or Spotify
     case nowPlaying = "Now Playing"
+    /// System microphone: live or muted (pairs with the microphoneMute action)
+    case microphone = "Microphone"
+    /// Whether any app is using a camera right now
+    case camera = "Camera"
 }
 
 // MARK: - OBS Studio Actions
@@ -93,6 +97,8 @@ public enum Action: Codable, Sendable {
     /// first page if the navigation stack is empty (e.g. the user placed a back button on a
     /// page that isn't a folder).
     case folderBack
+    /// Mute or unmute the system microphone — every app, with a readable state for the key
+    case microphoneMute
     /// No action assigned
     case none
 

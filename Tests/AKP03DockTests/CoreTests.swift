@@ -1352,3 +1352,147 @@ extension AKP03DockTests {
         XCTAssertTrue(records.filter { $0.event == "key.trigger" }.isEmpty, "no action ran for the waking press")
     }
 }
+
+extension AKP03DockTests {
+    /// The recorder shows hotkeys the way macOS menus do; the DaVinci preset is the reference.
+    func testHotkeysReadLikeMacMenus() {
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 33, command: true, shift: true)), "⇧⌘[")
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 5, command: true, option: true)), "⌥⌘G")
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 51, shift: true)), "⇧⌫")
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 49)), "Space")
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 24)), "=")
+        XCTAssertEqual(KeyNames.describe(HotkeyAction(keyCode: 0x6F, control: true)), "⌃F12")
+        XCTAssertEqual(KeyNames.name(forKeyCode: 0xEE), "Key 0xEE", "unknown codes are shown, not guessed")
+    }
+}
+
+extension AKP03DockTests {
+    /// Drag and drop: swaps carry the whole key, display keys never land on side buttons.
+    func testKeySwapsKeepWholeConfigAndRespectKeyKinds() {
+        func key(_ title: String, long: Bool = false) -> ButtonConfig {
+            ButtonConfig(imageSource: .sfSymbol(name: "star"), action: .openURL(url: "https://\(title)"), title: title,
+                         longPressAction: long ? .openURL(url: "https://long") : nil)
+        }
+        var pages = [Page(name: "1"), Page(name: "2")]
+        pages[0].buttons = [0: key("a", long: true), 1: key("b"), 6: key("side")]
+        pages[1].buttons = [0: key("c")]
+        typealias S = KeyArrangement.KeySlot
+
+        XCTAssertTrue(KeyArrangement.swap(S(page: 0, key: 0), S(page: 0, key: 1), in: &pages))
+        XCTAssertEqual(pages[0].buttons[1]?.title, "a")
+        XCTAssertNotNil(pages[0].buttons[1]?.longPressAction, "the long press travels with the key")
+        XCTAssertEqual(pages[0].buttons[0]?.title, "b")
+
+        XCTAssertTrue(KeyArrangement.swap(S(page: 0, key: 1), S(page: 1, key: 5), in: &pages), "into an empty slot on another page")
+        XCTAssertNil(pages[0].buttons[1])
+        XCTAssertEqual(pages[1].buttons[5]?.title, "a")
+
+        XCTAssertFalse(KeyArrangement.swap(S(page: 0, key: 0), S(page: 0, key: 6), in: &pages), "display key onto a side button")
+        XCTAssertFalse(KeyArrangement.swap(S(page: 0, key: 0), S(page: 0, key: 0), in: &pages), "onto itself")
+        XCTAssertFalse(KeyArrangement.swap(S(page: 0, key: 0), S(page: 9, key: 0), in: &pages), "missing page")
+        XCTAssertEqual(pages[0].buttons[0]?.title, "b", "a refused swap changes nothing")
+    }
+}
+
+extension AKP03DockTests {
+    /// ⌘Z reverts edits one at a time, ignores page flips, and a restored version can be undone.
+    func testUndoAndVersionRestore() throws {
+        let (manager, _) = scratchProfiles()
+        let controller = DockController(profileManager: manager)
+        var profile = Profile(name: "U", pages: [Page(name: "1"), Page(name: "2")])
+        try manager.saveProfile(profile)
+        controller.profiles = manager.profiles
+        controller.activeProfile = profile
+        controller.activePage = profile.pages[0]
+        func key(_ t: String) -> ButtonConfig { ButtonConfig(imageSource: .sfSymbol(name: "star"), action: .none, title: t) }
+
+        controller.updateButtonConfig(at: 0, config: key("one"))
+        controller.updateButtonConfig(at: 0, config: key("two"))
+        controller.switchPage(to: 1)
+        controller.switchPage(to: 0)
+        XCTAssertEqual(controller.undoCount, 2, "two edits; page flips are not steps")
+
+        XCTAssertTrue(controller.undo())
+        XCTAssertEqual(controller.activePage?.buttons[0]?.title, "one")
+        XCTAssertTrue(controller.undo())
+        XCTAssertNil(controller.activePage?.buttons[0], "back to the empty key")
+        XCTAssertFalse(controller.undo(), "nothing left")
+
+        // Versions: at most one backup a minute, so this burst of saves left exactly one — the
+        // empty profile before "one". Restoring it is itself undoable.
+        controller.updateButtonConfig(at: 0, config: key("three"))
+        let versions = controller.versions()
+        XCTAssertEqual(versions.count, 1, "a burst of saves is one version, not one per keystroke")
+        XCTAssertNotNil(versions[0].date, "backup file names carry their time")
+        controller.restoreVersion(versions[0].url)
+        XCTAssertNil(controller.activePage?.buttons[0], "restored the version before the edits")
+        XCTAssertTrue(controller.undo())
+        XCTAssertEqual(controller.activePage?.buttons[0]?.title, "three", "the restore was undone")
+        profile = try XCTUnwrap(manager.profiles.first)
+        XCTAssertEqual(profile.pages[0].buttons[0]?.title, "three", "and saved")
+    }
+}
+
+extension AKP03DockTests {
+    /// Every preset shipped in presets/ imports, and every symbol it names exists — a typo in a
+    /// hand- or script-written preset fails here instead of in someone's import.
+    func testPresetsImportAndUseRealSymbols() throws {
+        let presets = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("presets")
+        let files = try FileManager.default.contentsOfDirectory(at: presets, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        XCTAssertGreaterThanOrEqual(files.count, 5)
+        let (manager, _) = scratchProfiles()
+        for file in files {
+            let profile = try manager.importProfile(from: file)
+            XCTAssertFalse(profile.pages.isEmpty, file.lastPathComponent)
+            for page in profile.pages {
+                XCTAssertFalse(page.buttons.isEmpty, "\(file.lastPathComponent) / \(page.name) has keys")
+                for (index, config) in page.buttons {
+                    if case .sfSymbol(let name) = config.imageSource {
+                        XCTAssertNotNil(NSImage(systemSymbolName: name, accessibilityDescription: nil),
+                                        "\(file.lastPathComponent) / \(page.name) key \(index): no symbol \(name)")
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension AKP03DockTests {
+    /// Knob level readout: mapped to the nearest display key, rendered at the cell size, only
+    /// for volume actions.
+    func testKnobLevelReadout() throws {
+        XCTAssertEqual(DockController.levelKey(forEncoder: 0), 2)
+        XCTAssertEqual(DockController.levelKey(forEncoder: 1), 5)
+        XCTAssertEqual(DockController.levelKey(forEncoder: 2), 5)
+        XCTAssertTrue(DockController.showsVolume(.mediaControl(.volumeUp)))
+        XCTAssertTrue(DockController.showsVolume(.mediaControl(.mute)))
+        XCTAssertFalse(DockController.showsVolume(.mediaControl(.next)))
+        XCTAssertFalse(DockController.showsVolume(.hotkey(HotkeyAction(keyCode: 24))))
+        for muted in [false, true] {
+            let data = try XCTUnwrap(ImageRenderer.renderLevel(title: "VOL", percentage: 45, muted: muted, size: 60))
+            let rep = try XCTUnwrap(NSBitmapImageRep(data: data))
+            XCTAssertEqual(rep.pixelsWide, 60); XCTAssertEqual(rep.pixelsHigh, 60)
+        }
+        if let v = SystemVolume.current() { XCTAssertTrue((0...1).contains(v.level)) }
+    }
+}
+
+extension AKP03DockTests {
+    /// Meeting keys: the MIC and CAM widgets render at the cell size whatever the state, and
+    /// the system mic-mute action survives a save. Reads only — a test must never mute the mic.
+    func testMeetingWidgetsAndMicAction() throws {
+        for widget in [WidgetType.microphone, .camera] {
+            let data = try XCTUnwrap(ImageRenderer.render(source: .dynamicWidget(widget), size: 60))
+            let rep = try XCTUnwrap(NSBitmapImageRep(data: data))
+            XCTAssertEqual(rep.pixelsWide, 60, widget.rawValue)
+        }
+        let config = ButtonConfig(imageSource: .dynamicWidget(.microphone), action: .microphoneMute, title: nil)
+        let back = try JSONDecoder().decode(ButtonConfig.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(json(back.action), json(.microphoneMute))
+        _ = InputDevices.microphoneMuted()
+        _ = InputDevices.cameraInUse()
+    }
+}

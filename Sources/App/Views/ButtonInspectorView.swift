@@ -91,6 +91,7 @@ public struct ButtonInspectorView: View {
         case multiAction = "Multi-Action"
         case openFolder = "Open Folder"
         case folderBack = "Back (Leave Folder)"
+        case micMute = "Mic Mute"
     }
 
     /// A single sub-action, used both for the steps of a multi-action and for a button's
@@ -501,6 +502,11 @@ public struct ButtonInspectorView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
+                    case .micMute:
+                        FormNote(InputDevices.canMute()
+                                 ? "Mutes the Mac's microphone for every app at once, so the key always knows the real state. Pair it with the MIC widget as the key's image. Meeting apps show their own mute separately: they will look unmuted while the system mic is off."
+                                 : "\(InputDevices.inputName() ?? "This input") has no software mute, so the Mac cannot mute it and this action will do nothing. Use the meeting app's mute shortcut instead; the MIC widget still shows whether the mic is in use.")
+
                     case .folderBack:
                         Text("Returns to whichever page opened this folder. Falls back to the first page if this page wasn't entered as a folder.")
                             .font(AppFonts.mono(9.5))
@@ -666,6 +672,8 @@ public struct ButtonInspectorView: View {
             targetPageIndex = pageIndex
         case .folderBack:
             actionType = .folderBack
+        case .microphoneMute:
+            actionType = .micMute
         }
 
         longPressStep = config.longPressAction.map { MultiActionStep.from($0) } ?? MultiActionStep()
@@ -743,6 +751,8 @@ public struct ButtonInspectorView: View {
             action = .openFolder(pageIndex: targetPageIndex)
         case .folderBack:
             action = .folderBack
+        case .micMute:
+            action = .microphoneMute
         }
 
         // Stored as nil rather than `.none` when unset, so `ButtonConfig.longPressAction`
@@ -1061,6 +1071,8 @@ extension ButtonInspectorView {
         case .network: return "Network"
         case .disk: return "Disk"
         case .battery: return "Battery"
+        case .microphone: return "Mic"
+        case .camera: return "Camera"
         default: return widget.rawValue
         }
     }
