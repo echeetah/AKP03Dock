@@ -1,10 +1,10 @@
-// <module id="App.Fonts" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.Fonts" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>Registers and vends the bundled Doto and JetBrains Mono fonts.</purpose>
 //   <context>Fonts are copied into Contents/Resources by the build script; in development they are found next to the sources.</context>
 //   <map>
 //     <symbol name="AppFonts">The app's typefaces, and where they come from</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — dev font lookup walks up from the executable instead of #filePath]</changes>
 // </module>
 
 import SwiftUI
@@ -74,10 +74,18 @@ enum AppFonts {
                                          withExtension: (file as NSString).pathExtension) {
             urls.append(bundled)
         }
-        // <repo>/Sources/App/Fonts.swift → <repo>/Resources/Fonts/<file>
-        let repo = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        urls.append(repo.appendingPathComponent("Resources/Fonts/\(file)"))
+        // Development (swift run, the --render-* diagnostics): walk up from the executable in
+        // .build/<triple>/<config>/ and from the working directory to the repo's Resources/Fonts.
+        // Not #filePath: that baked the builder's absolute source path, user name included, into
+        // every release binary.
+        var dirs = [URL(fileURLWithPath: FileManager.default.currentDirectoryPath)]
+        var dir = Bundle.main.executableURL?.deletingLastPathComponent()
+        for _ in 0..<5 {
+            guard let d = dir else { break }
+            dirs.append(d)
+            dir = d.deletingLastPathComponent()
+        }
+        urls += dirs.map { $0.appendingPathComponent("Resources/Fonts/\(file)") }
         return urls
     }
 }
