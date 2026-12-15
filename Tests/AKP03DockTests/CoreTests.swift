@@ -1328,3 +1328,27 @@ extension AKP03DockTests {
         }, ["press"], "without a long press the action runs once, on the way down")
     }
 }
+
+extension AKP03DockTests {
+    /// The press that wakes a sleeping deck must run nothing, and neither must its release —
+    /// even when the wake finishes before the key comes up, which is the usual case. On a key
+    /// with a long press the release used to run the primary action.
+    func testWakingPressRunsNoAction() {
+        let controller = DockController()
+        let harmless = Action.multiAction(actions: [], delayMs: 0)
+        var page = Page(name: "test")
+        page.buttons[0] = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: harmless,
+                                       title: nil, longPressAction: harmless)
+        controller.activePage = page
+        controller.setSleepingForTesting(true)
+
+        let records = capturingEvidence {
+            controller.handleDeviceEvent(.buttonDown(.button0))
+            controller.setSleepingForTesting(false)   // the wake finished while the key is held
+            controller.handleDeviceEvent(.buttonUp(.button0))
+            RunLoop.main.run(until: Date().addingTimeInterval(DockController.longPressThreshold * 1.4))
+        }
+        XCTAssertEqual(records.filter { $0.event == "key.wake-swallowed" }.count, 2, "press and release both swallowed")
+        XCTAssertTrue(records.filter { $0.event == "key.trigger" }.isEmpty, "no action ran for the waking press")
+    }
+}

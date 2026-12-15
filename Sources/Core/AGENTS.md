@@ -11,6 +11,8 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
   - INV-PROF-PAGE-REFS-1 → REQ-PROF-PAGE-REFS / EXP-PROF-PAGE-REFS (proof `page.references-remapped`): Deleting a page keeps every page link in actions (switch page, open folder, inside multi-actions and long presses) point
   - INV-LIFE-DISCONNECT-1 → REQ-LIFE-DISCONNECT-CLEAN / EXP-LIFE-DISCONNECT-CLEAN (proof `device.disconnect-cleared`): When the device goes away, widget and GIF updates stop and every pending long press is cancelled, so no hold action runs
   - INV-ACT-LONGPRESS-1 → REQ-ACT-LONGPRESS / EXP-ACT-LONGPRESS (proof `key.trigger`): With a long press bound, holding 0.5 s runs the long action and the release runs nothing; a shorter press runs the prima
+  - INV-LIFE-SLEEP-1 → REQ-LIFE-SLEEP / EXP-LIFE-SLEEP (proof `device.slept`): System or display sleep blanks the deck and stops live updates.
+  - INV-LIFE-IDLE-WAKE-1 → REQ-LIFE-IDLE-WAKE-PRESS / EXP-LIFE-IDLE-WAKE-PRESS (proof `key.wake-swallowed`): With idle sleep on, the deck goes dark after the chosen minutes without input, and the press that wakes it does not fire
   - INV-LIFE-RESTORE-1 → REQ-LIFE-RESTORE / EXP-LIFE-RESTORE (proof `device.restored`): On connect and on wake the deck is initialised, cleared of boot-logo remnants, set to the stored brightness and repainte
 - `ImageRenderer.swift` `Core.ImageRenderer` [DOM-RENDER LAY-ENGINE] — Renders a key's image source (symbol, app icon, file, GIF, colour, widget) into the device's JPEG, with dither, badge, status dot and press animation.
   - INV-RENDER-CELL-1 → REQ-RENDER-CELL-SIZE / EXP-RENDER-CELL-SIZE (proof `render.cell`): Every key image is rendered at the connected model's cell size (60 for AKP03/E/R), rotated when the model needs it.

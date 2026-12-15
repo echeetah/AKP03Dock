@@ -1,4 +1,4 @@
-// <module id="Core.DockController" version="1.1.0" domain="DOM-LIFECYCLE" layer="LAY-ENGINE">
+// <module id="Core.DockController" version="1.3.0" domain="DOM-LIFECYCLE" layer="LAY-ENGINE">
 //   <purpose>Central controller: device lifecycle, active profile and page, input handling with long press, rendering to the device, idle sleep, auto-switching by frontmost app.</purpose>
 //   <context>@Published state is main-thread only; render work snapshots it before hopping to renderQueue. A long press defers the primary action to release.</context>
 //   <map>
@@ -38,8 +38,10 @@
 //   <invariant id="INV-PROF-PAGE-REFS-1" checks="REQ-PROF-PAGE-REFS" accepts="EXP-PROF-PAGE-REFS" proof="page.references-remapped" logs="evidence"/>
 //   <invariant id="INV-LIFE-DISCONNECT-1" checks="REQ-LIFE-DISCONNECT-CLEAN" accepts="EXP-LIFE-DISCONNECT-CLEAN" proof="device.disconnect-cleared" logs="evidence"/>
 //   <invariant id="INV-ACT-LONGPRESS-1" checks="REQ-ACT-LONGPRESS" accepts="EXP-ACT-LONGPRESS" proof="key.trigger" logs="evidence"/>
+//   <invariant id="INV-LIFE-SLEEP-1" checks="REQ-LIFE-SLEEP" accepts="EXP-LIFE-SLEEP" proof="device.slept" logs="evidence"/>
+//   <invariant id="INV-LIFE-IDLE-WAKE-1" checks="REQ-LIFE-IDLE-WAKE-PRESS" accepts="EXP-LIFE-IDLE-WAKE-PRESS" proof="key.wake-swallowed" logs="evidence"/>
 //   <invariant id="INV-LIFE-RESTORE-1" checks="REQ-LIFE-RESTORE" accepts="EXP-LIFE-RESTORE" proof="device.restored" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — key.trigger evidence for long press]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — key.trigger evidence for long press] [v1.2.0 — the release of a waking press is swallowed; sleep evidence] [v1.3.0 — one restore per wake]</changes>
 // </module>
 
 import Foundation
@@ -211,7 +213,9 @@ public class DockController: ObservableObject {
         }
 
         statusMonitor.onSystemDidWake = { [weak self] in
-            guard let self = self, self.isConnected else { return }
+            // macOS sends two wakes (system, then screens) about a second apart; restoring on
+            // both re-initialised and repainted the deck twice. Only a deck that is asleep needs it.
+            guard let self = self, self.isConnected, self.isSleeping else { return }
             print("[DockController] System woke: restoring display")
             self.wakeAndRefresh()
         }
@@ -344,6 +348,12 @@ public class DockController: ObservableObject {
 
     /// Must be called on the main thread; also updates the `@Published isSleeping` property.
     private func setSleeping(_ value: Bool) {
+        if value && !isSleeping {
+            Evidence.emit("device.slept", module: "Core.DockController", inv: "INV-LIFE-SLEEP-1",
+                          req: "REQ-LIFE-SLEEP", exp: "EXP-LIFE-SLEEP", verdict: .pass,
+                          data: ["connected": "\(isConnected)"],
+                          human: "deck blanked and live updates stopped")
+        }
         isSleeping = value
         stateLock.lock()
         sleepingMirror = value
@@ -365,8 +375,18 @@ public class DockController: ObservableObject {
     func handleDeviceEvent(_ event: DeviceEvent) {
         let wasSleeping = isSleeping
         noteInteraction()
-        // A press that woke the deck is consumed by the wake itself.
-        guard !wasSleeping else { return }
+        // A press that woke the deck is consumed by the wake itself — and so is its release.
+        // The wake finishes asynchronously, usually before the key comes back up; that release
+        // used to reach the long-press logic below and run the key's primary action.
+        if wasSleeping {
+            if case .buttonDown(let b) = event { wakePresses.insert(Int(b.rawValue)) }
+            proveWakeSwallowed(event)
+            return
+        }
+        if case .buttonUp(let b) = event, wakePresses.remove(Int(b.rawValue)) != nil {
+            proveWakeSwallowed(event)
+            return
+        }
 
         guard let page = activePage else { return }
 
@@ -507,6 +527,19 @@ public class DockController: ObservableObject {
     private var longPressFired: Set<Int> = []
 
     /// Runs an action, first warning if it needs Accessibility permission we don't have.
+    /// Keys whose press woke the deck; their release is swallowed too.
+    private var wakePresses: Set<Int> = []
+
+    private func proveWakeSwallowed(_ event: DeviceEvent) {
+        Evidence.emit("key.wake-swallowed", module: "Core.DockController", inv: "INV-LIFE-IDLE-WAKE-1",
+                      req: "REQ-LIFE-IDLE-WAKE-PRESS", exp: "EXP-LIFE-IDLE-WAKE-PRESS", verdict: .pass,
+                      data: ["event": "\(event)"],
+                      human: "the press (and release) that woke the deck ran no action")
+    }
+
+    /// Test hook: put the controller in the sleeping state without a device.
+    func setSleepingForTesting(_ value: Bool) { setSleeping(value) }
+
     /// Which action a key event ran: `press` (no long press bound, fires on the way down),
     /// `release` (short press with a long press bound), `hold` (the long action, at the
     /// threshold) or `release-after-hold` (nothing: the long action already ran).
@@ -1589,7 +1622,10 @@ public class DockController: ObservableObject {
     }
 
     public func wakeAndRefresh() {
-        guard isConnected else { return }
+        // A wake already in flight covers this one (two notifications, or a key press during
+        // the system wake).
+        guard isConnected, !wakeInFlight else { return }
+        wakeInFlight = true
         let brightness = self.brightness
         let page = self.activePage
         let rotate = self.detectedModel?.requiresImageRotation ?? false
@@ -1599,9 +1635,15 @@ public class DockController: ObservableObject {
             guard let self = self else { return }
             self.reinitializeDeviceAndRender(brightness: brightness, page: page, plans: plans,
                                              rotate: rotate, imageSize: imageSize)
-            DispatchQueue.main.async { self.setSleeping(false) }
+            DispatchQueue.main.async {
+                self.setSleeping(false)
+                self.wakeInFlight = false
+            }
         }
     }
+
+    /// Main thread. True from the start of a wake until the deck is repainted.
+    private var wakeInFlight = false
 
     // MARK: - Boot Logo
 

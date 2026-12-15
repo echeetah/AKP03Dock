@@ -32,10 +32,12 @@
     <evidence kind="log" event="device.restored" min_records="1" relation="verdict pass"/>
   </expectation>
   <expectation id="EXP-LIFE-SLEEP" req="REQ-LIFE-SLEEP" kind="manual">
-    <statement>Checked by hand on hardware; no evidence point yet.</statement>
+    <statement>Hardware run with AKP_EVIDENCE_DIR: sleeping the Mac or its display blanks the deck and leaves a device.slept record; waking leaves device.restored.</statement>
+    <evidence kind="log" event="device.slept" min_records="1" relation="verdict pass"/>
   </expectation>
-  <expectation id="EXP-LIFE-IDLE-WAKE-PRESS" req="REQ-LIFE-IDLE-WAKE-PRESS" kind="manual">
-    <statement>Checked by hand on hardware; no test or evidence.</statement>
+  <expectation id="EXP-LIFE-IDLE-WAKE-PRESS" req="REQ-LIFE-IDLE-WAKE-PRESS" kind="proved">
+    <statement>The press that wakes the deck, and its release, run no action even when the wake finishes before the key is released (testWakingPressRunsNoAction); on hardware each leaves a key.wake-swallowed record.</statement>
+    <evidence kind="log" event="key.wake-swallowed" min_records="2" relation="verdict pass"/>
   </expectation>
   <expectation id="EXP-PROF-CORRUPT-SKIP" req="REQ-PROF-CORRUPT-SKIP" kind="proved">
     <statement>A corrupt file produces a skip record and the remaining profiles load.</statement>

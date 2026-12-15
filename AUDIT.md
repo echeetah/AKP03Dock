@@ -202,3 +202,34 @@ Writing a requirement for each thing the app promises, then trying to prove it, 
   docs/GRACE7.md.
 - **14 planned expectations** are covered by tests but emit no evidence. Turn them into proved ones when their
   module is next touched.
+
+## 7. Hardware run (2026-12-15)
+
+The installed app ran with `AKP_EVIDENCE_DIR` on the real AKP03E while the cable was pulled with a key held, the
+Mac was put to sleep, and the deck went into idle sleep. 2043 evidence records, **all passing**.
+
+| Check | Result |
+|---|---|
+| Pull the cable with a key held | Each disconnect cleaned up. On reconnect the held key was dropped (`held_before: 1`) and the page came back. The connector bounces: one pull gives 2–3 disconnect/reconnect pairs within a second, all handled. |
+| Mac sleep and wake | The deck blanked on sleep and was restored with the active page and brightness on wake. |
+| Idle sleep, then a key press | After 4.5 minutes of idle sleep the first press woke the deck and ran no action. |
+| Key presses after the wake | Normal: the waking key's next presses all ran their action. |
+
+**Found and fixed during the run**
+- **The release of a waking press ran the key's action.** A press that woke the deck was swallowed, but its
+  release was not: the wake usually finishes before the key comes up, and on a key with a long press that release
+  ran the primary action. It is now swallowed too. `testWakingPressRunsNoAction` covers it and fails without the
+  fix. On hardware, a 6 s hold after a wake left two `key.wake-swallowed` records and no action.
+- **Two restores per wake.** macOS sends a system wake and a screens wake about a second apart, and each
+  re-initialised and repainted the deck. A wake now runs only for a sleeping deck and never twice at once.
+  Re-run on hardware: one `device.restored` per wake.
+
+**Observed, not fixed**
+- Once, the release of a waking press never arrived from the device. Key state did not stick: the next two
+  presses of that key ran normally. The cause is not visible in the log.
+- In the first attempt a press did not wake a deck that had been asleep for about 3 minutes; the cable was
+  re-plugged instead. It could not be reproduced: after 4.5 minutes of sleep the first press woke it. The press
+  most likely coincided with the cable being pulled.
+
+New requirements: `REQ-LIFE-SLEEP` gets evidence (`device.slept`), and `REQ-LIFE-IDLE-WAKE-PRESS` is now proved
+(`key.wake-swallowed`). Gate: 47 tests, 0 failing.

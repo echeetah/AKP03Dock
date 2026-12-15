@@ -66,15 +66,16 @@ record. Then run `python3 scripts/grace7/expectations.py .build/evidence-hardwar
 
 ## Status on 2026-12-15
 
-- **35 requirements and 2 decisions; the gate runs 46 tests.**
-- **15 proved**, all passing in the gate. This includes long press (`key.trigger`, from `testLongPressTiming`).
+- **35 requirements and 2 decisions; the gate runs 47 tests.** Hardware run of 2026-12-15: 2043 records, all
+  passing (see `AUDIT.md` § 7).
+- **16 proved**, all passing in the gate. This now includes the idle-sleep wake press (`key.wake-swallowed`). This includes long press (`key.trigger`, from `testLongPressTiming`).
   `device.restored` also passed on the real deck: one plug-in, 60 `render.cell` and 3 `render.dither` records,
   no failures.
 - **14 planned:** covered by tests, but with no evidence points yet — protocol framing, encoder map, centering,
   overlays, widgets, GIF timing, face layout, round-trips, OBS auth, badges, last page, render threading,
   preview fingerprint, inspector identity.
-- **6 manual:** restore on connect/wake (has an evidence point), sleep, idle-sleep wake press, Accessibility
-  banner, OBS quiet mode, configurator CPU.
+- **5 manual:** restore on connect/wake and sleep (both have evidence points and passed on hardware),
+  Accessibility banner, OBS quiet mode, configurator CPU.
 - **Configurator logic lives in `Core.ViewIdentity`** so it can be tested: the preview fingerprint and the
   inspector identity, where the two October bugs were. Both tests were checked against the bugs. Removing the
   sorted-keys fix makes the fingerprint test fail, and removing the timer cancel on release makes the long-press
