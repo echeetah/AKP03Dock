@@ -1,0 +1,287 @@
+// <module id="Core.ProfileManager" version="1.0.0" domain="DOM-PROFILES" layer="LAY-IO">
+//   <purpose>Loads, saves, backs up, imports, exports and deletes profiles on disk.</purpose>
+//   <context>One file per profile named by UUID. The folder is injectable so tests never touch the user's profiles. Backups keep the 10 newest versions per profile.</context>
+//   <map>
+//     <symbol name="ProfileManager">Manages loading, saving, and switching between profiles</symbol>
+//     <symbol name="ProfileManager.loadProfiles">Load all profiles from disk</symbol>
+//     <symbol name="ProfileManager.saveProfile">Save a profile to disk</symbol>
+//     <symbol name="ProfileManager.backups">Snapshots of one profile, newest first. Each is a full profile JSON</symbol>
+//     <symbol name="ProfileManager.exportProfile">Writes a profile to an arbitrary location as shareable JSON</symbol>
+//     <symbol name="ProfileManager.importProfile">Reads a profile from a file and adds it as a new profile</symbol>
+//     <symbol name="ProfileManager.deleteProfile">Delete a profile</symbol>
+//     <symbol name="ProfileManager.switchProfile">Switch to a profile by index</symbol>
+//     <symbol name="ProfileManager.profileForApp">Find a profile matching a given app bundle identifier for auto-switching</symbol>
+//   </map>
+//   <invariant id="INV-PROF-CORRUPT-SKIP-1" checks="REQ-PROF-CORRUPT-SKIP" accepts="EXP-PROF-CORRUPT-SKIP" proof="profile.corrupt-skipped" logs="evidence"/>
+//   <invariant id="INV-PROF-LOAD-VALID-1" checks="REQ-PROF-LOAD-VALID" accepts="EXP-PROF-LOAD-VALID" proof="profile.normalised" logs="evidence"/>
+//   <invariant id="INV-PROF-BACKUP-1" checks="REQ-PROF-BACKUP" accepts="EXP-PROF-BACKUP" proof="profile.backup" logs="evidence"/>
+//   <invariant id="INV-PROF-IMPORT-1" checks="REQ-PROF-IMPORT-IDENTITY" accepts="EXP-PROF-IMPORT-IDENTITY" proof="profile.import-identity" logs="evidence"/>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+// </module>
+
+import HID
+import Foundation
+
+/// Manages loading, saving, and switching between profiles.
+public class ProfileManager {
+    
+    /// Directory where profiles are stored
+    private let profilesDirectory: URL
+    
+    /// Currently loaded profiles
+    public private(set) var profiles: [Profile] = []
+    
+    /// Index of the active profile
+    public private(set) var activeProfileIndex: Int = 0
+    
+    /// The currently active profile
+    public var activeProfile: Profile? {
+        guard activeProfileIndex >= 0, activeProfileIndex < profiles.count else { return nil }
+        return profiles[activeProfileIndex]
+    }
+    
+    /// The currently active page
+    public var activePage: Page? {
+        guard let profile = activeProfile,
+              profile.currentPageIndex >= 0,
+              profile.currentPageIndex < profile.pages.count else { return nil }
+        return profile.pages[profile.currentPageIndex]
+    }
+    
+    /// Where superseded versions of a profile are kept. See `backUpExistingFile`.
+    private let backupsDirectory: URL
+
+    /// How many superseded versions of each profile to keep. Saves happen on every edit, so
+    /// this is a shallow undo history, not an archive — enough to recover from "I just wrecked
+    /// this profile" without unbounded growth.
+    private static let backupsPerProfile = 10
+
+    /// - Parameter directory: where profiles live. nil = the user's
+    ///   `~/Library/Application Support/AKP03Dock/Profiles`. Tests pass a temporary folder: they
+    ///   used to write corrupt and throwaway profiles straight into the user's real one.
+    public init(directory: URL? = nil) {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        self.profilesDirectory = directory
+            ?? appSupport.appendingPathComponent("AKP03Dock/Profiles", isDirectory: true)
+        self.backupsDirectory = profilesDirectory.appendingPathComponent("Backups", isDirectory: true)
+
+        // Create directories if needed
+        try? FileManager.default.createDirectory(at: profilesDirectory, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: backupsDirectory, withIntermediateDirectories: true)
+    }
+    
+    // MARK: - CRUD
+    
+    /// Load all profiles from disk.
+    public func loadProfiles() throws {
+        // Non-recursive, so the Backups subdirectory is not loaded as live profiles.
+        let files = try FileManager.default.contentsOfDirectory(at: profilesDirectory,
+                                                                 includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        
+        // Decode each file independently and skip the ones that fail. A single unreadable or
+        // schema-incompatible file used to throw out of this whole function, which left
+        // `profiles` empty, `activeProfile` nil, and the device permanently blank — one bad
+        // file could brick every profile the user had.
+        profiles = files.compactMap { url -> Profile? in
+            do {
+                return try decoder.decode(Profile.self, from: Data(contentsOf: url))
+            } catch {
+                print("[ProfileManager] Skipping unreadable profile \(url.lastPathComponent): \(error)")
+                Evidence.emit("profile.corrupt-skipped", module: "Core.ProfileManager", inv: "INV-PROF-CORRUPT-SKIP-1",
+                              req: "REQ-PROF-CORRUPT-SKIP", exp: "EXP-PROF-CORRUPT-SKIP", verdict: .pass,
+                              data: ["file": url.lastPathComponent],
+                              human: "unreadable profile skipped; the others still load")
+                return nil
+            }
+        }.map(Self.normalised).sorted { $0.createdAt < $1.createdAt }
+        
+        // Create a default profile if none exist
+        if profiles.isEmpty {
+            let defaultProfile = Profile(name: "Default")
+            profiles.append(defaultProfile)
+            try saveProfile(defaultProfile)
+        }
+    }
+    
+    /// A profile the rest of the app can rely on: at least one page, and a current page that
+    /// exists. A hand-edited or older file could break either, and then `activePage` is nil and
+    /// the deck stays blank with no error anywhere.
+    static func normalised(_ profile: Profile) -> Profile {
+        var p = profile
+        var fixes: [String] = []
+        if p.pages.isEmpty { p.pages = [Page()]; fixes.append("added a page") }
+        if !p.pages.indices.contains(p.currentPageIndex) {
+            fixes.append("current page \(p.currentPageIndex) -> 0")
+            p.currentPageIndex = 0
+        }
+        Evidence.emit("profile.normalised", module: "Core.ProfileManager", inv: "INV-PROF-LOAD-VALID-1",
+                      req: "REQ-PROF-LOAD-VALID", exp: "EXP-PROF-LOAD-VALID",
+                      verdict: p.pages.indices.contains(p.currentPageIndex) ? .pass : .fail,
+                      data: ["profile": p.name, "fixes": fixes.joined(separator: "; ")],
+                      human: fixes.isEmpty ? "profile loaded as is" : "profile repaired on load")
+        return p
+    }
+
+    /// Save a profile to disk.
+    public func saveProfile(_ profile: Profile) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        
+        let data = try encoder.encode(profile)
+        let url = profilesDirectory.appendingPathComponent("\(profile.id.uuidString).json")
+        backUpExistingFile(at: url, profileID: profile.id)
+        try data.write(to: url, options: .atomic)
+
+        // Keep the in-memory copy in sync with what was just persisted. Without this, any
+        // later call that re-derives state from `profiles`/`activePage` (e.g. `switchProfile`,
+        // even to the already-active index) would silently revert every edit made since this
+        // manager was initialized back to whatever was loaded at startup.
+        if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            profiles[index] = profile
+        } else {
+            profiles.append(profile)
+        }
+    }
+    
+    // MARK: - Backups
+
+    /// Copies the current on-disk version of a profile into `Backups/` before it is overwritten.
+    ///
+    /// Every edit in the configurator saves the whole profile, so a mis-edit (or a bug like the
+    /// stale-closure one that once wrote edits onto the wrong button) silently replaces the only
+    /// copy of the user's work. These snapshots make that recoverable.
+    ///
+    /// Failures here are logged and swallowed on purpose: not being able to write a backup must
+    /// never stop the user from saving their actual work.
+    private func backUpExistingFile(at url: URL, profileID: UUID) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+
+        let stamp = ISO8601DateFormatter.backupStamp.string(from: Date())
+        let destination = backupsDirectory
+            .appendingPathComponent("\(profileID.uuidString)-\(stamp).json")
+
+        do {
+            // Remove first: two saves within the same second would otherwise collide.
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.copyItem(at: url, to: destination)
+            pruneBackups(for: profileID)
+            Evidence.emit("profile.backup", module: "Core.ProfileManager", inv: "INV-PROF-BACKUP-1",
+                          req: "REQ-PROF-BACKUP", exp: "EXP-PROF-BACKUP",
+                          verdict: FileManager.default.contentsEqual(atPath: url.path, andPath: destination.path) ? .pass : .fail,
+                          data: ["backup": destination.lastPathComponent],
+                          human: "previous version copied to Backups before it is replaced or deleted")
+        } catch {
+            print("[ProfileManager] Could not back up \(url.lastPathComponent): \(error)")
+        }
+    }
+
+    /// Keeps only the newest `backupsPerProfile` snapshots for one profile.
+    private func pruneBackups(for profileID: UUID) {
+        guard let all = try? FileManager.default.contentsOfDirectory(
+            at: backupsDirectory, includingPropertiesForKeys: nil) else { return }
+
+        // Timestamps are ISO-8601 with fixed-width fields, so lexicographic order is
+        // chronological order and no date parsing is needed.
+        let mine = all
+            .filter { $0.lastPathComponent.hasPrefix(profileID.uuidString) }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+
+        for stale in mine.dropFirst(Self.backupsPerProfile) {
+            try? FileManager.default.removeItem(at: stale)
+        }
+    }
+
+    /// Snapshots of one profile, newest first. Each is a full profile JSON.
+    public func backups(for profileID: UUID) -> [URL] {
+        guard let all = try? FileManager.default.contentsOfDirectory(
+            at: backupsDirectory, includingPropertiesForKeys: nil) else { return [] }
+        return all
+            .filter { $0.lastPathComponent.hasPrefix(profileID.uuidString) && $0.pathExtension == "json" }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    // MARK: - Import / Export
+
+    /// Writes a profile to an arbitrary location as shareable JSON.
+    public func exportProfile(_ profile: Profile, to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(profile).write(to: url, options: .atomic)
+    }
+
+    /// Reads a profile from a file and adds it as a new profile.
+    ///
+    /// The imported profile always gets a **fresh identity** — re-importing a profile exported
+    /// from this same machine would otherwise share an `id` with the original and overwrite it,
+    /// since profiles are stored in files named by UUID.
+    /// - Returns: The imported profile, as stored.
+    @discardableResult
+    public func importProfile(from url: URL) throws -> Profile {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(Profile.self, from: Data(contentsOf: url))
+
+        let imported = decoded.copyWithNewIdentity(name: uniqueName(basedOn: decoded.name))
+        try saveProfile(imported)
+        Evidence.emit("profile.import-identity", module: "Core.ProfileManager", inv: "INV-PROF-IMPORT-1",
+                      req: "REQ-PROF-IMPORT-IDENTITY", exp: "EXP-PROF-IMPORT-IDENTITY",
+                      verdict: imported.id != decoded.id ? .pass : .fail,
+                      data: ["from": decoded.id.uuidString, "to": imported.id.uuidString, "name": imported.name],
+                      human: "imported profile got a new identity and cannot overwrite the original")
+        return imported
+    }
+
+    /// Returns a name not already in use, appending " 2", " 3", ... as needed — so importing
+    /// the same profile twice gives two tellable-apart entries rather than two identical ones.
+    private func uniqueName(basedOn name: String) -> String {
+        let base = name.isEmpty ? "Imported Profile" : name
+        guard profiles.contains(where: { $0.name == base }) else { return base }
+        var suffix = 2
+        while profiles.contains(where: { $0.name == "\(base) \(suffix)" }) { suffix += 1 }
+        return "\(base) \(suffix)"
+    }
+
+    /// Delete a profile.
+    public func deleteProfile(at index: Int) throws {
+        guard index >= 0, index < profiles.count else { return }
+        let profile = profiles[index]
+        let url = profilesDirectory.appendingPathComponent("\(profile.id.uuidString).json")
+        // Deleting is the one change that used to leave nothing behind: backups were only made
+        // when a profile was overwritten. Keep a copy so a mistaken delete is recoverable.
+        backUpExistingFile(at: url, profileID: profile.id)
+        try FileManager.default.removeItem(at: url)
+        profiles.remove(at: index)
+        
+        if activeProfileIndex >= profiles.count {
+            activeProfileIndex = max(0, profiles.count - 1)
+        }
+    }
+    
+    /// Switch to a profile by index.
+    public func switchProfile(to index: Int) {
+        guard index >= 0, index < profiles.count else { return }
+        activeProfileIndex = index
+    }
+    
+    /// Find a profile matching a given app bundle identifier for auto-switching.
+    public func profileForApp(bundleIdentifier: String) -> Int? {
+        profiles.firstIndex { $0.appBundleIdentifier == bundleIdentifier }
+    }
+}
+
+private extension ISO8601DateFormatter {
+    /// Filename-safe timestamp for backups: no colons (illegal on some filesystems and
+    /// awkward everywhere), fixed width so lexicographic sorting is chronological sorting.
+    static let backupStamp: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withYear, .withMonth, .withDay,
+                                   .withTime, .withTimeZone]
+        return formatter
+    }()
+}

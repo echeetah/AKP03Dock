@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKP03Dock · Style Probe 01</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@600;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme="dark"]{
+  --bg:#0c0c0c;
+  --win:#141414;
+  --panel:#181818;
+  --ink:#ececec;
+  --dim:#8a8a8a;
+  --faint:#2a2a2a;
+  --line:#262626;
+  --line-hi:#383838;
+  --acc:#ff6a1a;
+  --acc-dim:#8a3809;
+  --disp:#050505;
+  --dot-off:#1c1c1c;
+  --dot-on:#f2f2f2;
+  --screw:#333333;
+}
+[data-theme="light"]{
+  --bg:#e9e8e4;
+  --win:#f6f5f2;
+  --panel:#eceae4;
+  --ink:#121212;
+  --dim:#76736d;
+  --faint:#d8d5cc;
+  --line:#dcd9d2;
+  --line-hi:#c5c1b6;
+  --acc:#ff5a00;
+  --acc-dim:#ffd2b8;
+  --disp:#121211;
+  --dot-off:#2a2926;
+  --dot-on:#f4efe6;
+  --screw:#b5b0a4;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:12px/1.45 "JetBrains Mono",monospace;
+  letter-spacing:.02em;
+}
+.wrap{
+  max-width:1160px;
+  margin:0 auto;
+  padding:24px 24px 80px;
+}
+.top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  margin-bottom:28px;
+  border-bottom:1px solid var(--line);
+  padding-bottom:18px;
+}
+.micro{
+  font:500 9px/1.3 "JetBrains Mono";
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+h1{
+  margin:4px 0 0;
+  font:900 26px Doto;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.subtitle{
+  margin:8px 0 0;
+  color:var(--dim);
+  max-width:760px;
+  font-size:11.5px;
+  line-height:1.5;
+}
+.sw{
+  display:flex;
+  border:1px solid var(--line);
+}
+.sw button{
+  font:500 10px "JetBrains Mono";
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  padding:8px 14px;
+  background:transparent;
+  color:var(--dim);
+  border:0;
+  cursor:pointer;
+}
+.sw button[aria-pressed="true"]{
+  background:var(--ink);
+  color:var(--bg);
+  font-weight:700;
+}
+
+.sec-title{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:36px 0 16px;
+  font:700 11px "JetBrains Mono";
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--acc);
+}
+.sec-title::after{
+  content:"";
+  flex:1;
+  height:1px;
+  background:var(--line);
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+  gap:18px;
+}
+
+/* Card chassis / Eurorack panel style */
+.card{
+  background:var(--win);
+  border:1px solid var(--line);
+  position:relative;
+  padding:20px 18px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+/* Corner screws */
+.card::before, .card::after {
+  content:"";
+  position:absolute;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--screw);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.card::before { top:6px; left:6px; }
+.card::after { top:6px; right:6px; }
+
+.card-foot-screws {
+  position:relative;
+}
+.card-foot-screws::before, .card-foot-screws::after {
+  content:"";
+  position:absolute;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--screw);
+  box-shadow:inset 0 0 0 1px var(--line);
+  bottom:6px;
+}
+.card-foot-screws::before { left:6px; }
+.card-foot-screws::after { right:6px; }
+
+.card header{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  border-bottom:1px dotted var(--line);
+  padding-bottom:8px;
+}
+.card header b{
+  font:700 11px "JetBrains Mono";
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.card header span{
+  font:900 13px Doto;
+  color:var(--acc);
+  letter-spacing:.08em;
+}
+
+.stage{
+  min-height:160px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  gap:14px;
+}
+.why{
+  font-size:11px;
+  color:var(--dim);
+  line-height:1.55;
+  border-top:1px dotted var(--line);
+  padding-top:10px;
+}
+
+/* 60x60 Key Simulator */
+.key-group{
+  display:flex;
+  align-items:center;
+  gap:20px;
+}
+.key-box{
+  width:120px;
+  height:120px;
+  background:var(--disp);
+  border:2px solid #222;
+  box-shadow:0 0 0 1px #333, inset 0 0 12px rgba(0,0,0,0.8);
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  padding:8px 6px;
+  user-select:none;
+}
+.key-label{
+  font:500 8.5px/1 "JetBrains Mono";
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+.key-1x{
+  width:60px;
+  height:60px;
+  background:var(--disp);
+  border:1px solid #333;
+  padding:4px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+}
+.scale-tag{
+  font:500 8.5px "JetBrains Mono";
+  color:var(--dim);
+  text-align:center;
+}
+
+/* K-1: Braun / TE Matrix Gauge */
+.k1-dial{
+  position:relative;
+  width:72px;
+  height:72px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.k1-num{
+  font:900 20px Doto;
+  color:var(--ink);
+  letter-spacing:.04em;
+}
+.k1-unit{
+  font:500 8px Doto;
+  color:var(--acc);
+}
+
+/* K-2: Discrete Eurorack Bar */
+.k2-body{
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:4px 2px;
+}
+.k2-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+}
+.k2-val{
+  font:900 24px Doto;
+  color:var(--ink);
+  line-height:1;
+}
+.k2-bars{
+  display:flex;
+  gap:3px;
+  height:18px;
+}
+.k2-seg{
+  flex:1;
+  background:var(--dot-off);
+  border-radius:1px;
+}
+.k2-seg.on{
+  background:var(--ink);
+}
+.k2-seg.warn{
+  background:var(--acc);
+}
+
+/* K-3: Micrographics HUD */
+.k3-body{
+  width:100%;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+}
+.k3-top{
+  display:flex;
+  justify-content:space-between;
+  font:700 8px "JetBrains Mono";
+  color:var(--acc);
+}
+.k3-mid{
+  display:flex;
+  align-items:baseline;
+  justify-content:center;
+  gap:2px;
+}
+.k3-big{
+  font:900 28px Doto;
+  color:var(--ink);
+}
+.k3-spark{
+  display:flex;
+  align-items:flex-end;
+  gap:2px;
+  height:16px;
+  padding-bottom:2px;
+  border-bottom:1px dotted var(--line-hi);
+}
+.k3-bar{
+  flex:1;
+  background:var(--dim);
+}
+
+/* Live Controls */
+.controls{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:12px 16px;
+  margin-bottom:20px;
+}
+.controls label{
+  font:700 10px "JetBrains Mono";
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+.controls input[type="range"]{
+  flex:1;
+  accent-color:var(--acc);
+}
+.val-disp{
+  font:900 15px Doto;
+  color:var(--acc);
+  min-width:48px;
+  text-align:right;
+}
+
+/* Inspector Probes */
+.insp-card{
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.insp-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.tech-id{
+  font:700 11px "JetBrains Mono";
+  letter-spacing:.12em;
+  color:var(--ink);
+}
+.tag{
+  background:var(--panel);
+  border:1px solid var(--line);
+  color:var(--dim);
+  padding:2px 7px;
+  font-size:9px;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+.tag.acc{
+  border-color:var(--acc-dim);
+  color:var(--acc);
+}
+
+/* I-1: Eurorack Chassis Inspector */
+.field-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:7px 0;
+  border-bottom:1px dotted var(--faint);
+}
+.field-row:last-child{border-bottom:0}
+.field-lbl{
+  font:500 10px "JetBrains Mono";
+  color:var(--dim);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.field-val{
+  font:700 11px "JetBrains Mono";
+  color:var(--ink);
+}
+.toggles{
+  display:flex;
+  gap:6px;
+}
+.btn-toggle{
+  background:var(--disp);
+  border:1px solid var(--line);
+  color:var(--dim);
+  padding:5px 10px;
+  font:700 9.5px "JetBrains Mono";
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.btn-toggle.active{
+  border-color:var(--acc);
+  color:var(--acc);
+  background:#1a0c04;
+}
+
+/* I-2: PCB Solder Pad & Wire Trace */
+.pcb-box{
+  border:1px solid var(--line);
+  padding:14px;
+  background:radial-gradient(circle, var(--dot-off) 1px, transparent 1.2px);
+  background-size:12px 12px;
+  position:relative;
+}
+.trace-line{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:10px 0;
+}
+.pad{
+  width:9px;
+  height:9px;
+  border:2px solid var(--acc);
+  border-radius:50%;
+  background:var(--bg);
+}
+.trace-h{
+  flex:1;
+  height:1px;
+  background:var(--line-hi);
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <div class="micro">AKP03Dock · Hardware UI &amp; Configurator · Probe 01</div>
+      <h1>STYLE PROBE · AKP03DOCK</h1>
+      <p class="subtitle">
+        Два слоя дизайна: (1) Живые физические экраны кнопок 60×60 пикселей; (2) Панель инспектора в Mac-конфигураторе.
+        Покрути слайдер загрузки, сравни подачу и ответь по номерам вариантов.
+      </p>
+    </div>
+    <div class="sw" id="theme-sw">
+      <button data-t="dark" aria-pressed="true">Dark (Braun/TE)</button>
+      <button data-t="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <!-- Shared Value Controller -->
+  <div class="controls">
+    <label>Simulate Metric (CPU %):</label>
+    <input type="range" id="cpu-slider" min="0" max="100" value="68">
+    <div class="val-disp" id="cpu-val-text">68%</div>
+  </div>
+
+  <!-- SECTION 1: PHYSICAL 60x60 KEYS -->
+  <div class="sec-title">LAYER 1 · PHYSICAL BUTTON READOUTS (60×60 DISPLAY CELLS)</div>
+
+  <div class="grid">
+
+    <!-- K-1: Braun / TE Matrix Gauge -->
+    <div class="card card-foot-screws">
+      <header>
+        <b>Radial Dot Gauge</b>
+        <span>K-1</span>
+      </header>
+      <div class="stage">
+        <div class="key-group">
+          <!-- 2x View -->
+          <div>
+            <div class="key-box" id="k1-box">
+              <span class="key-label">CPU LOAD</span>
+              <div class="k1-dial">
+                <svg width="72" height="72" viewBox="0 0 72 72" id="k1-svg"></svg>
+                <div style="position:absolute; display:flex; flex-direction:column; align-items:center;">
+                  <span class="k1-num" id="k1-num">68</span>
+                  <span class="k1-unit">%</span>
+                </div>
+              </div>
+              <span class="micro" style="font-size:7px; color:var(--acc);">SYS // 01</span>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">2× Preview (120px)</div>
+          </div>
+          <!-- 1x View (Actual Size) -->
+          <div>
+            <div class="key-1x" id="k1-box-1x">
+              <span style="font:700 6px 'JetBrains Mono'; color:var(--dim);">CPU</span>
+              <span style="font:900 13px Doto; color:var(--ink);" id="k1-1x-num">68</span>
+              <span style="font:700 5px 'JetBrains Mono'; color:var(--acc);">ACTV</span>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">1× Actual (60px)</div>
+          </div>
+        </div>
+      </div>
+      <div class="why">
+        <b>Концепция Braun / Teenage Engineering:</b> Круговая дискретная шкала из точек по окружности. В центре — жирные матричные цифры <code>Doto</code>. Никаких сглаженных градиентов: точки либо горят кремовым/оранжевым, либо гаснут в цвет панели.
+      </div>
+    </div>
+
+    <!-- K-2: Discrete Eurorack Bar -->
+    <div class="card card-foot-screws">
+      <header>
+        <b>Segmented Level Bar</b>
+        <span>K-2</span>
+      </header>
+      <div class="stage">
+        <div class="key-group">
+          <!-- 2x View -->
+          <div>
+            <div class="key-box">
+              <div class="k2-body">
+                <div class="k2-header">
+                  <span class="key-label">CORE 0</span>
+                  <span class="micro" style="font-size:7.5px; color:var(--acc);">SYS</span>
+                </div>
+                <div class="k2-val" id="k2-num">68%</div>
+                <div class="k2-bars" id="k2-bars"></div>
+                <div style="display:flex; justify-content:space-between; font:500 7px 'JetBrains Mono'; color:var(--dim); margin-top:4px;">
+                  <span>0%</span>
+                  <span>50</span>
+                  <span>100</span>
+                </div>
+              </div>
+              <span class="micro" style="font-size:7px; color:var(--dim);">AKP03E // CELL-4</span>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">2× Preview (120px)</div>
+          </div>
+          <!-- 1x View -->
+          <div>
+            <div class="key-1x">
+              <span style="font:700 6px 'JetBrains Mono'; color:var(--dim);">C-0</span>
+              <span style="font:900 13px Doto; color:var(--ink);" id="k2-1x-num">68</span>
+              <div style="width:100%; height:4px; display:flex; gap:1px;" id="k2-1x-bars"></div>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">1× Actual (60px)</div>
+          </div>
+        </div>
+      </div>
+      <div class="why">
+        <b>Концепция синтезатора Eurorack / VU-метра:</b> Крупное точечное число сверху и горизонтальная дорожка из 12 дискретных сегментов. При перегрузке (>80%) сегменты переходят в сигнальный оранжевый цвет. Четко и читается боковым зрением.
+      </div>
+    </div>
+
+    <!-- K-3: Micrographics HUD -->
+    <div class="card card-foot-screws">
+      <header>
+        <b>Micrographics &amp; Sparkline</b>
+        <span>K-3</span>
+      </header>
+      <div class="stage">
+        <div class="key-group">
+          <!-- 2x View -->
+          <div>
+            <div class="key-box">
+              <div class="k3-body">
+                <div class="k3-top">
+                  <span>[CPU-01]</span>
+                  <span style="color:var(--dim);">4.2GHz</span>
+                </div>
+                <div class="k3-mid">
+                  <span class="k3-big" id="k3-num">68</span>
+                  <span style="font:700 9px Doto; color:var(--acc);">%</span>
+                </div>
+                <div class="k3-spark" id="k3-spark"></div>
+                <div style="display:flex; justify-content:space-between; font:500 6.5px 'JetBrains Mono'; color:var(--dim);">
+                  <span>HIST: 60s</span>
+                  <span style="color:var(--acc);">[NORM]</span>
+                </div>
+              </div>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">2× Preview (120px)</div>
+          </div>
+          <!-- 1x View -->
+          <div>
+            <div class="key-1x">
+              <span style="font:700 5.5px 'JetBrains Mono'; color:var(--acc);">[CPU]</span>
+              <span style="font:900 14px Doto; color:var(--ink);" id="k3-1x-num">68</span>
+              <span style="font:500 5.5px 'JetBrains Mono'; color:var(--dim);">HIST ■■■</span>
+            </div>
+            <div class="scale-tag" style="margin-top:6px;">1× Actual (60px)</div>
+          </div>
+        </div>
+      </div>
+      <div class="why">
+        <b>Концепция Sci-Fi HUD / Spec-sheet:</b> Технические скобки <code>[CPU-01]</code>, статусная подпись и миниатюрный спарклайн недавней нагрузки из 10 микро-столбиков. Максимум информативности в духе экранов космических аппаратов.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SECTION 2: MAC CONFIGURATOR INSPECTOR -->
+  <div class="sec-title">LAYER 2 · MAC CONFIGURATOR (INSPECTOR PANEL)</div>
+
+  <div class="grid">
+
+    <!-- I-1: Eurorack Chassis Inspector -->
+    <div class="insp-card">
+      <div class="insp-head">
+        <div>
+          <div class="micro">HARDWARE CELL BINDING</div>
+          <div class="tech-id">KEY-04 · [ROW 1, COL 2]</div>
+        </div>
+        <span class="tag acc">ASSIGNED: HOTKEY</span>
+      </div>
+
+      <div class="field-row">
+        <span class="field-lbl">Target Action</span>
+        <div class="toggles">
+          <button class="btn-toggle active">Hotkey</button>
+          <button class="btn-toggle">Widget</button>
+          <button class="btn-toggle">OBS</button>
+          <button class="btn-toggle">App</button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <span class="field-lbl">Key Combination</span>
+        <span class="field-val" style="background:var(--disp); border:1px solid var(--line); padding:4px 8px; border-radius:2px;">
+          <span style="color:var(--dim);">⌘ + ⇧ + </span><span style="color:var(--acc);">⌥ + M</span>
+        </span>
+      </div>
+
+      <div class="field-row">
+        <span class="field-lbl">Cell Bezel Title</span>
+        <span class="field-val">"MUTE DISCORD"</span>
+      </div>
+
+      <div class="field-row">
+        <span class="field-lbl">Physical Feedback</span>
+        <div class="toggles">
+          <button class="btn-toggle active">LED Flash</button>
+          <button class="btn-toggle">Depress Anim</button>
+        </div>
+      </div>
+
+      <div class="why">
+        <b>I-1: Физическая модульная рэк-панель:</b> Строгие плашки, тумблероподобные монохромные кнопки-селекторы, оранжевая активная подсветка переключателей. Четкий индустриальный порядок, каждая функция отделена точечной линией.
+      </div>
+    </div>
+
+    <!-- I-2: PCB Blueprint & Technical Decals -->
+    <div class="insp-card">
+      <div class="insp-head">
+        <div>
+          <div class="micro">IOKIT HID DESCRIPTOR</div>
+          <div class="tech-id">ROTARY ENCODER · ENC-01 (TOP)</div>
+        </div>
+        <span class="tag">VID: 0x0300 · PID: 0x3002</span>
+      </div>
+
+      <div class="pcb-box">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <span class="micro" style="color:var(--acc);">// TRACE: DIAL_STEP_EVENT</span>
+          <span class="micro">USAGE_PAGE: 0xFFA0</span>
+        </div>
+
+        <div class="trace-line">
+          <span class="pad"></span>
+          <span class="field-lbl" style="width:90px;">Turn Left</span>
+          <span class="trace-h"></span>
+          <span class="field-val" style="color:var(--ink);">VOL_DOWN (-2dB)</span>
+        </div>
+
+        <div class="trace-line">
+          <span class="pad" style="border-color:var(--ink);"></span>
+          <span class="field-lbl" style="width:90px;">Turn Right</span>
+          <span class="trace-h"></span>
+          <span class="field-val" style="color:var(--ink);">VOL_UP (+2dB)</span>
+        </div>
+
+        <div class="trace-line">
+          <span class="pad" style="border-color:var(--acc); background:var(--acc);"></span>
+          <span class="field-lbl" style="width:90px;">Push Click</span>
+          <span class="trace-h"></span>
+          <span class="field-val" style="color:var(--acc);">MUTE_TOGGLE</span>
+        </div>
+      </div>
+
+      <div class="field-row" style="margin-top:4px;">
+        <span class="field-lbl">Step Detent Resolution</span>
+        <span class="field-val">12 TICKS / ROTATION</span>
+      </div>
+
+      <div class="why">
+        <b>I-2: Инженерный чертеж платы (PCB Trace Blueprint):</b> Выносные линии от аппаратных контактов (solder pads), визуализация функций поворота и клика энкодера как электрической схемы, технические шильдики параметров IOKit.
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// Theme switcher
+const sw = document.getElementById('theme-sw');
+sw.querySelectorAll('button').forEach(btn => {
+  btn.onclick = () => {
+    sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', 'true');
+    document.documentElement.setAttribute('data-theme', btn.dataset.t);
+  };
+});
+
+// Dynamic CPU rendering
+const slider = document.getElementById('cpu-slider');
+const valText = document.getElementById('cpu-val-text');
+
+function updateGauges(val) {
+  valText.textContent = val + '%';
+  document.getElementById('k1-num').textContent = val;
+  document.getElementById('k1-1x-num').textContent = val;
+  document.getElementById('k2-num').textContent = val + '%';
+  document.getElementById('k2-1x-num').textContent = val;
+  document.getElementById('k3-num').textContent = val;
+  document.getElementById('k3-1x-num').textContent = val;
+
+  // Render K-1 Radial Dots
+  const k1Svg = document.getElementById('k1-svg');
+  k1Svg.innerHTML = '';
+  const totalDots = 24;
+  const activeDots = Math.round((val / 100) * totalDots);
+  const r = 30;
+  const cx = 36, cy = 36;
+  const startAngle = 135; // degrees
+  const sweepAngle = 270;
+
+  for (let i = 0; i < totalDots; i++) {
+    const angleDeg = startAngle + (i / (totalDots - 1)) * sweepAngle;
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const x = cx + r * Math.cos(angleRad);
+    const y = cy + r * Math.sin(angleRad);
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', x);
+    circle.setAttribute('cy', y);
+    circle.setAttribute('r', '2.2');
+
+    if (i < activeDots) {
+      circle.setAttribute('fill', i > 18 ? 'var(--acc)' : 'var(--ink)');
+    } else {
+      circle.setAttribute('fill', 'var(--dot-off)');
+    }
+    k1Svg.appendChild(circle);
+  }
+
+  // Render K-2 Bars
+  const k2Bars = document.getElementById('k2-bars');
+  k2Bars.innerHTML = '';
+  const k21x = document.getElementById('k2-1x-bars');
+  k21x.innerHTML = '';
+  const segCount = 14;
+  const activeSegs = Math.round((val / 100) * segCount);
+
+  for (let i = 0; i < segCount; i++) {
+    const seg = document.createElement('div');
+    seg.className = 'k2-seg';
+    if (i < activeSegs) {
+      seg.className += (i >= 11) ? ' warn' : ' on';
+    }
+    k2Bars.appendChild(seg);
+
+    const seg1x = document.createElement('div');
+    seg1x.style.flex = '1';
+    seg1x.style.background = i < activeSegs ? (i >= 11 ? 'var(--acc)' : 'var(--ink)') : 'var(--dot-off)';
+    k21x.appendChild(seg1x);
+  }
+
+  // Render K-3 Sparkline
+  const spark = document.getElementById('k3-spark');
+  spark.innerHTML = '';
+  const heights = [30, 42, 38, 55, 48, 60, val * 0.7, val * 0.9, val * 0.85, val];
+  heights.forEach((h, idx) => {
+    const bar = document.createElement('div');
+    bar.className = 'k3-bar';
+    bar.style.height = Math.max(3, Math.min(16, (h / 100) * 16)) + 'px';
+    if (idx >= heights.length - 2) bar.style.background = 'var(--acc)';
+    spark.appendChild(bar);
+  });
+}
+
+slider.oninput = () => updateGauges(slider.value);
+updateGauges(68);
+</script>
+</body>
+</html>

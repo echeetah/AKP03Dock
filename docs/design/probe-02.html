@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKP03Dock · Probe 02 (Blended Inspector + K-2 Deck)</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@600;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme="dark"]{
+  --bg:#0c0c0c;
+  --win:#121212;
+  --panel:#171717;
+  --panel-hi:#1c1c1c;
+  --ink:#ececec;
+  --dim:#8a8a8a;
+  --faint:#2c2c2c;
+  --line:#262626;
+  --line-hi:#3a3a3a;
+  --acc:#ff6a1a;
+  --acc-dim:#8a3809;
+  --acc-glow:rgba(255,106,26,0.15);
+  --disp:#050505;
+  --dot-off:#1c1c1c;
+  --dot-on:#f2f2f2;
+  --screw:#363636;
+  --warn:#ff3b30;
+}
+[data-theme="light"]{
+  --bg:#e9e8e4;
+  --win:#f6f5f2;
+  --panel:#eceae4;
+  --panel-hi:#fcfbf9;
+  --ink:#121212;
+  --dim:#76736d;
+  --faint:#d8d5cc;
+  --line:#dcd9d2;
+  --line-hi:#c5c1b6;
+  --acc:#ff5a00;
+  --acc-dim:#ffd2b8;
+  --acc-glow:rgba(255,90,0,0.12);
+  --disp:#121211;
+  --dot-off:#2a2926;
+  --dot-on:#f4efe6;
+  --screw:#b5b0a4;
+  --warn:#e02020;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:12px/1.45 "JetBrains Mono",monospace;
+  letter-spacing:.02em;
+  user-select:none;
+}
+.wrap{
+  max-width:1260px;
+  margin:0 auto;
+  padding:20px 24px 60px;
+}
+
+/* Top Navigation Bar */
+.top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  margin-bottom:20px;
+  border-bottom:1px solid var(--line);
+  padding-bottom:16px;
+}
+.micro{
+  font:500 8.5px "JetBrains Mono";
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+h1{
+  margin:2px 0 0;
+  font:900 24px Doto;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.sw{
+  display:flex;
+  border:1px solid var(--line);
+}
+.sw button{
+  font:500 9.5px "JetBrains Mono";
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  padding:7px 12px;
+  background:transparent;
+  color:var(--dim);
+  border:0;
+  cursor:pointer;
+}
+.sw button[aria-pressed="true"]{
+  background:var(--ink);
+  color:var(--bg);
+  font-weight:700;
+}
+
+/* Global Hardware Status Pill */
+.status-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:8px 14px;
+  margin-bottom:18px;
+  font-size:10.5px;
+}
+.stat-item{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.badge-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:2px 7px;
+  border:1px solid var(--line);
+  background:var(--panel);
+  font:700 8.5px "JetBrains Mono";
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+.badge-pill.on{
+  border-color:var(--acc-dim);
+  color:var(--acc);
+}
+.badge-pill.on i{
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--acc);
+  box-shadow:0 0 6px var(--acc);
+}
+
+/* Main 2-Column Workplace */
+.layout{
+  display:grid;
+  grid-template-columns:540px 1fr;
+  gap:22px;
+  align-items:start;
+}
+
+/* LEFT: Physical Device Rack */
+.deck-rack{
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:22px 20px 20px;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.screw{
+  position:absolute;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--screw);
+  box-shadow:inset 0 0 0 1px var(--line);
+}
+.tl{top:7px; left:7px;}
+.tr{top:7px; right:7px;}
+.bl{bottom:7px; left:7px;}
+.br{bottom:7px; right:7px;}
+
+.rack-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid var(--line);
+  padding-bottom:10px;
+}
+
+/* Physical Device Enclosure (Scale representation) */
+.deck-enclosure{
+  background:#090909;
+  border:2px solid #202020;
+  border-radius:10px;
+  padding:16px;
+  box-shadow:0 12px 30px rgba(0,0,0,0.6), inset 0 0 0 1px #303030;
+  display:flex;
+  gap:18px;
+}
+
+/* Key Grid */
+.keys-section{
+  display:grid;
+  grid-template-columns:repeat(3, 86px);
+  grid-template-rows:repeat(3, 86px);
+  gap:12px;
+}
+.deck-btn{
+  width:86px;
+  height:86px;
+  background:var(--disp);
+  border:2px solid #222;
+  border-radius:6px;
+  box-shadow:0 4px 10px rgba(0,0,0,0.8), inset 0 0 8px rgba(0,0,0,0.9);
+  padding:6px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  cursor:pointer;
+  transition:border-color .15s, transform .1s;
+  position:relative;
+}
+.deck-btn:hover{
+  border-color:#555;
+}
+.deck-btn.active{
+  border-color:var(--acc);
+  box-shadow:0 0 0 1px var(--acc), 0 0 14px var(--acc-glow);
+}
+.btn-id-pip{
+  position:absolute;
+  top:-7px;
+  left:6px;
+  background:#1e1e1e;
+  border:1px solid #444;
+  font:700 7px "JetBrains Mono";
+  color:#aaa;
+  padding:1px 4px;
+  border-radius:2px;
+}
+
+/* K-2 Segmented Widget inside physical key */
+.w-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+}
+.w-title{
+  font:700 7.5px "JetBrains Mono";
+  color:var(--dim);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.w-val{
+  font:900 18px Doto;
+  color:var(--ink);
+  line-height:1;
+  margin:4px 0 2px;
+}
+.w-val.warn{color:var(--acc);}
+.w-bars{
+  display:flex;
+  gap:2px;
+  height:9px;
+  width:100%;
+}
+.w-bar-seg{
+  flex:1;
+  background:var(--dot-off);
+  border-radius:1px;
+}
+.w-bar-seg.on{background:var(--ink);}
+.w-bar-seg.warn{background:var(--acc);}
+.w-foot{
+  display:flex;
+  justify-content:space-between;
+  font:500 6.5px "JetBrains Mono";
+  color:var(--dim);
+}
+
+/* Knob column */
+.knobs-section{
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:center;
+  width:90px;
+  border-left:1px dashed #242424;
+  padding-left:14px;
+}
+.knob-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  cursor:pointer;
+}
+.big-knob{
+  width:58px;
+  height:58px;
+  border-radius:50%;
+  background:radial-gradient(circle, #252525 0%, #141414 70%, #0d0d0d 100%);
+  border:2px solid #333;
+  box-shadow:0 6px 14px rgba(0,0,0,0.8);
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.big-knob.active{
+  border-color:var(--acc);
+}
+.knob-notch{
+  position:absolute;
+  top:5px;
+  width:3px;
+  height:11px;
+  background:var(--acc);
+  border-radius:1px;
+}
+.small-knob{
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  background:radial-gradient(circle, #222 0%, #111 100%);
+  border:2px solid #333;
+  position:relative;
+}
+.small-knob.active{border-color:var(--acc);}
+.knob-notch-sm{
+  position:absolute;
+  top:3px;
+  left:calc(50% - 1px);
+  width:2px;
+  height:7px;
+  background:var(--ink);
+}
+
+/* RIGHT: Blended Eurorack + PCB Blueprint Inspector */
+.inspector-chassis{
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:22px 22px 20px;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+.insp-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  border-bottom:1px solid var(--line);
+  padding-bottom:12px;
+}
+.insp-title{
+  font:900 16px Doto;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--ink);
+}
+
+/* Mode Switchers (Tactile Instrument Push-Buttons) */
+.switch-bar{
+  display:grid;
+  grid-template-columns:repeat(5, 1fr);
+  gap:6px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding:6px;
+}
+.btn-mode{
+  background:var(--win);
+  border:1px solid var(--line);
+  color:var(--dim);
+  font:700 9.5px "JetBrains Mono";
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  padding:9px 6px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  transition:all .15s;
+}
+.btn-mode:hover{
+  color:var(--ink);
+  border-color:var(--line-hi);
+}
+.btn-mode.active{
+  background:#1a0b03;
+  border-color:var(--acc);
+  color:var(--acc);
+}
+.btn-mode.active::before{
+  content:"";
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:var(--acc);
+  box-shadow:0 0 5px var(--acc);
+}
+
+/* PCB Blueprint Wiring Bay */
+.wiring-bay{
+  background:var(--panel);
+  border:1px solid var(--line);
+  position:relative;
+  padding:16px;
+  background-image:radial-gradient(circle, var(--dot-off) 1px, transparent 1.2px);
+  background-size:14px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.bay-watermark{
+  position:absolute;
+  right:14px;
+  bottom:10px;
+  font:700 7px "JetBrains Mono";
+  letter-spacing:.2em;
+  color:var(--faint);
+  pointer-events:none;
+}
+
+.trace-row{
+  display:grid;
+  grid-template-columns:90px 24px 1fr 140px;
+  align-items:center;
+  gap:10px;
+  padding:4px 0;
+}
+.evt-label{
+  font:700 10px "JetBrains Mono";
+  color:var(--dim);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.solder-pad{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  border:2px solid var(--acc);
+  background:var(--win);
+  box-shadow:0 0 6px var(--acc-glow);
+  position:relative;
+}
+.solder-pad::after{
+  content:"";
+  position:absolute;
+  inset:2px;
+  background:var(--acc);
+  border-radius:50%;
+}
+.wire-line{
+  height:1px;
+  background:repeating-linear-gradient(90deg, var(--line-hi) 0, var(--line-hi) 6px, transparent 6px, transparent 9px);
+}
+.target-action{
+  background:var(--disp);
+  border:1px solid var(--line);
+  padding:6px 10px;
+  font:700 10.5px "JetBrains Mono";
+  color:var(--ink);
+  letter-spacing:.06em;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.target-action.hi{
+  border-color:var(--acc-dim);
+  color:var(--acc);
+}
+
+/* Component Decal Barcode Block */
+.decal-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  border-top:1px dotted var(--line);
+  padding-top:14px;
+}
+.decal-box{
+  border:1px solid var(--line);
+  padding:10px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.decal-lbl{
+  font:500 8px "JetBrains Mono";
+  color:var(--dim);
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.decal-val{
+  font:700 11px "JetBrains Mono";
+  color:var(--ink);
+  letter-spacing:.08em;
+}
+
+/* Simulation Controls */
+.sim-slider-box{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-top:20px;
+  background:var(--win);
+  border:1px solid var(--line);
+  padding:12px 18px;
+}
+.sim-slider-box input{
+  flex:1;
+  accent-color:var(--acc);
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <div class="micro">AKP03Dock · Integrated Design System · Probe 02</div>
+      <h1>BLENDED INSPECTOR + K-2 STREAM DOCK</h1>
+    </div>
+    <div class="sw" id="theme-sw">
+      <button data-t="dark" aria-pressed="true">Dark (Braun/TE)</button>
+      <button data-t="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <!-- Hardware State & IOKit Telemetry Bar -->
+  <div class="status-bar">
+    <div class="stat-item">
+      <span class="badge-pill on"><i></i>[IOKIT: SEIZED]</span>
+      <span class="micro">DEVICE: AJAZZ AKP03E</span>
+      <span class="micro" style="color:var(--ink);">VID: 0x0300 · PID: 0x3002</span>
+    </div>
+    <div class="stat-item">
+      <span class="micro">ACTIVE PROFILE:</span>
+      <span class="badge-pill">● GLOBAL DEFAULT</span>
+      <span class="micro">POLL: 250 HZ</span>
+    </div>
+  </div>
+
+  <!-- Main 2-Column Workstation -->
+  <div class="layout">
+
+    <!-- LEFT: Hardware Deck Mockup -->
+    <div class="deck-rack">
+      <span class="screw tl"></span><span class="screw tr"></span>
+      <span class="screw bl"></span><span class="screw br"></span>
+
+      <div class="rack-head">
+        <span class="micro">HARDWARE FACE · REAL 60×60px CELLS</span>
+        <span class="micro" style="color:var(--acc);">CLICK TO INSPECT</span>
+      </div>
+
+      <div class="deck-enclosure">
+        <!-- 3x3 LCD Buttons -->
+        <div class="keys-section">
+
+          <!-- Key 0: CPU (K-2 Level Bar) -->
+          <div class="deck-btn active" data-id="KEY-01" data-name="CPU LOAD" data-type="WIDGET">
+            <span class="btn-id-pip">01</span>
+            <div class="w-top">
+              <span class="w-title">CPU</span>
+              <span class="micro" style="font-size:6.5px; color:var(--acc);">CORE-ALL</span>
+            </div>
+            <div class="w-val" id="disp-cpu">68%</div>
+            <div class="w-bars" id="bars-cpu"></div>
+            <div class="w-foot"><span>0%</span><span>50</span><span>100</span></div>
+          </div>
+
+          <!-- Key 1: RAM -->
+          <div class="deck-btn" data-id="KEY-02" data-name="MEMORY" data-type="WIDGET">
+            <span class="btn-id-pip">02</span>
+            <div class="w-top">
+              <span class="w-title">RAM</span>
+              <span class="micro" style="font-size:6.5px;">16GB</span>
+            </div>
+            <div class="w-val" id="disp-ram">44%</div>
+            <div class="w-bars" id="bars-ram"></div>
+            <div class="w-foot"><span>7.0G</span><span>USED</span><span>16G</span></div>
+          </div>
+
+          <!-- Key 2: DISK (High Load Warn Demo) -->
+          <div class="deck-btn" data-id="KEY-03" data-name="NVME DISK" data-type="WIDGET">
+            <span class="btn-id-pip">03</span>
+            <div class="w-top">
+              <span class="w-title">DISK</span>
+              <span class="micro" style="font-size:6.5px; color:var(--acc);">I/O BUSY</span>
+            </div>
+            <div class="w-val warn" id="disp-disk">86%</div>
+            <div class="w-bars" id="bars-disk"></div>
+            <div class="w-foot"><span style="color:var(--acc);">[WARN]</span><span>ALERT</span></div>
+          </div>
+
+          <!-- Key 3: NET DOWN -->
+          <div class="deck-btn" data-id="KEY-04" data-name="NET DOWNLOAD" data-type="WIDGET">
+            <span class="btn-id-pip">04</span>
+            <div class="w-top">
+              <span class="w-title">NET ↓</span>
+              <span class="micro" style="font-size:6.5px;">WIFI</span>
+            </div>
+            <div class="w-val">18M</div>
+            <div class="w-bars" id="bars-net"></div>
+            <div class="w-foot"><span>RATE</span><span>MB/S</span></div>
+          </div>
+
+          <!-- Key 4: AUDIO VOL -->
+          <div class="deck-btn" data-id="KEY-05" data-name="MASTER VOL" data-type="WIDGET">
+            <span class="btn-id-pip">05</span>
+            <div class="w-top">
+              <span class="w-title">VOL</span>
+              <span class="micro" style="font-size:6.5px; color:var(--acc);">OUT-1</span>
+            </div>
+            <div class="w-val">75%</div>
+            <div class="w-bars" id="bars-vol"></div>
+            <div class="w-foot"><span>-12dB</span><span>LINE</span></div>
+          </div>
+
+          <!-- Key 5: APP SHORTCUT -->
+          <div class="deck-btn" data-id="KEY-06" data-name="VS CODE" data-type="APP">
+            <span class="btn-id-pip">06</span>
+            <div class="w-top">
+              <span class="w-title">APP</span>
+              <span class="micro" style="color:var(--dim);">DEV</span>
+            </div>
+            <div style="font:900 13px Doto; text-align:center; margin:6px 0; color:var(--ink);">CODE</div>
+            <div class="w-foot"><span class="badge-pill on" style="font-size:6px; padding:1px 3px;">RUNNING</span></div>
+          </div>
+
+          <!-- Key 6: OBS STREAM -->
+          <div class="deck-btn" data-id="KEY-07" data-name="OBS STREAM" data-type="OBS">
+            <span class="btn-id-pip">07</span>
+            <div class="w-top">
+              <span class="w-title">OBS</span>
+              <span style="color:var(--warn); font-size:9px;">●</span>
+            </div>
+            <div style="font:900 13px Doto; text-align:center; margin:6px 0; color:var(--warn);">REC</div>
+            <div class="w-foot"><span>00:14:22</span><span style="color:var(--warn);">LIVE</span></div>
+          </div>
+
+          <!-- Key 7: MIC MUTE TOGGLE -->
+          <div class="deck-btn" data-id="KEY-08" data-name="MUTE MIC" data-type="HOTKEY">
+            <span class="btn-id-pip">08</span>
+            <div class="w-top">
+              <span class="w-title">MIC</span>
+              <span class="micro" style="color:var(--acc);">SHURE</span>
+            </div>
+            <div style="font:900 12px Doto; text-align:center; margin:7px 0; color:var(--acc);">MUTED</div>
+            <div class="w-foot"><span>TOGGLE</span><span style="color:var(--acc);">[OFF]</span></div>
+          </div>
+
+          <!-- Key 8: CLOCK -->
+          <div class="deck-btn" data-id="KEY-09" data-name="SYSTEM CLOCK" data-type="WIDGET">
+            <span class="btn-id-pip">09</span>
+            <div class="w-top">
+              <span class="w-title">TIME</span>
+              <span class="micro">CET</span>
+            </div>
+            <div style="font:900 14px Doto; text-align:center; margin:5px 0; color:var(--ink);">23:18</div>
+            <div class="w-foot"><span>OCT 11</span><span>SUN</span></div>
+          </div>
+
+        </div>
+
+        <!-- Right Knobs Column -->
+        <div class="knobs-section">
+          <!-- Big Knob (Encoder 1) -->
+          <div class="knob-wrap" data-id="ENC-01" data-name="BIG DIAL · VOL/SEEK">
+            <span class="micro" style="font-size:7px;">ENC-01</span>
+            <div class="big-knob active" id="enc1-knob">
+              <div class="knob-notch"></div>
+            </div>
+            <span style="font:900 10px Doto; color:var(--acc);">MASTER</span>
+          </div>
+
+          <!-- Small Knob 2 -->
+          <div class="knob-wrap" data-id="ENC-02" data-name="SMALL DIAL · BRIGHTNESS">
+            <span class="micro" style="font-size:7px;">ENC-02</span>
+            <div class="small-knob">
+              <div class="knob-notch-sm"></div>
+            </div>
+            <span class="micro" style="font-size:7.5px;">BRIGHT</span>
+          </div>
+
+          <!-- Small Knob 3 -->
+          <div class="knob-wrap" data-id="ENC-03" data-name="SMALL DIAL · ZOOM">
+            <span class="micro" style="font-size:7px;">ENC-03</span>
+            <div class="small-knob">
+              <div class="knob-notch-sm"></div>
+            </div>
+            <span class="micro" style="font-size:7.5px;">ZOOM</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Simulation Slider -->
+      <div class="sim-slider-box">
+        <span class="micro" style="color:var(--ink);">SIMULATE CPU LOAD:</span>
+        <input type="range" id="sim-cpu" min="0" max="100" value="68">
+        <span style="font:900 14px Doto; color:var(--acc); min-width:44px;" id="sim-val">68%</span>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Blended Eurorack + PCB Inspector -->
+    <div class="inspector-chassis">
+      <span class="screw tl"></span><span class="screw tr"></span>
+      <span class="screw bl"></span><span class="screw br"></span>
+
+      <div class="insp-header">
+        <div>
+          <div class="micro">INSPECTOR · HARDWARE BINDING</div>
+          <div class="insp-title" id="target-id-disp">KEY-01 · [ROW 1, COL 1]</div>
+        </div>
+        <span class="badge-pill on" id="target-type-pill">TYPE: SYSTEM WIDGET</span>
+      </div>
+
+      <!-- Tactile Instrument Push-Buttons (Mode Switcher) -->
+      <div>
+        <div class="micro" style="margin-bottom:6px;">DISPATCH MODE:</div>
+        <div class="switch-bar">
+          <button class="btn-mode active" data-m="widget">Widget</button>
+          <button class="btn-mode" data-m="hotkey">Hotkey</button>
+          <button class="btn-mode" data-m="obs">OBS Studio</button>
+          <button class="btn-mode" data-m="app">Launch App</button>
+          <button class="btn-mode" data-m="script">Shell / CLI</button>
+        </div>
+      </div>
+
+      <!-- Circuit Blueprint Wiring Bay -->
+      <div class="wiring-bay">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="micro" style="color:var(--acc);">// TRACE ROUTING: HARDWARE EVENTS → DISPATCH ACTION</span>
+          <span class="micro">BUS: IOKit HID (kIOHIDOptionsTypeSeizeDevice)</span>
+        </div>
+
+        <!-- Trace 1: Press Event -->
+        <div class="trace-row">
+          <span class="evt-label">KEY_DOWN</span>
+          <div class="solder-pad"></div>
+          <div class="wire-line"></div>
+          <div class="target-action hi">
+            <span>SYS_ACTIVITY_MON</span>
+            <span style="font-size:8px;">[EXEC]</span>
+          </div>
+        </div>
+
+        <!-- Trace 2: Release Event -->
+        <div class="trace-row">
+          <span class="evt-label">KEY_UP</span>
+          <div class="solder-pad" style="border-color:var(--ink);"></div>
+          <div class="wire-line"></div>
+          <div class="target-action">
+            <span style="color:var(--dim);">NONE (PASS-THRU)</span>
+            <span style="font-size:8px; color:var(--dim);">[IDLE]</span>
+          </div>
+        </div>
+
+        <!-- Trace 3: Long Press Hold -->
+        <div class="trace-row">
+          <span class="evt-label">KEY_HOLD_500ms</span>
+          <div class="solder-pad"></div>
+          <div class="wire-line"></div>
+          <div class="target-action">
+            <span>OPEN_CONFIGURATOR</span>
+            <span style="font-size:8px;">[SYSTEM]</span>
+          </div>
+        </div>
+
+        <div class="bay-watermark">IOKIT · USAGE_PAGE 0xFFA0 · USAGE 0x01</div>
+      </div>
+
+      <!-- Technical Spec Decals & Properties -->
+      <div class="decal-grid">
+        <div class="decal-box">
+          <span class="decal-lbl">CELL RESOLUTION &amp; ALIGNMENT</span>
+          <span class="decal-val">60×60 px · NUDGE [+2px, +2px]</span>
+        </div>
+        <div class="decal-box">
+          <span class="decal-lbl">DRAWING ENGINE</span>
+          <span class="decal-val">CoreGraphics / Doto 18px / Discrete</span>
+        </div>
+        <div class="decal-box">
+          <span class="decal-lbl">FEEDBACK BEZEL</span>
+          <span class="decal-val">TACTILE DEPRESS + LED PULSE</span>
+        </div>
+        <div class="decal-box">
+          <span class="decal-lbl">HARDWARE REVISION</span>
+          <span class="decal-val">AKP03E // FW: 2026-Q4</span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// Theme Switcher
+const sw = document.getElementById('theme-sw');
+sw.querySelectorAll('button').forEach(btn => {
+  btn.onclick = () => {
+    sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', 'true');
+    document.documentElement.setAttribute('data-theme', btn.dataset.t);
+  };
+});
+
+// Dynamic Bar Renderer
+function renderSegments(containerId, count, activeCount, warnThreshold) {
+  const c = document.getElementById(containerId);
+  if (!c) return;
+  c.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'w-bar-seg';
+    if (i < activeCount) {
+      s.className += (i >= warnThreshold) ? ' warn' : ' on';
+    }
+    c.appendChild(s);
+  }
+}
+
+// Sliders and Live Values
+const sim = document.getElementById('sim-cpu');
+const simVal = document.getElementById('sim-val');
+const dispCpu = document.getElementById('disp-cpu');
+
+function updateDeck(val) {
+  simVal.textContent = val + '%';
+  dispCpu.textContent = val + '%';
+  if (val >= 80) {
+    dispCpu.className = 'w-val warn';
+  } else {
+    dispCpu.className = 'w-val';
+  }
+
+  const segTotal = 14;
+  const activeCpu = Math.round((val / 100) * segTotal);
+  renderSegments('bars-cpu', segTotal, activeCpu, 11);
+
+  // Static populated widgets
+  renderSegments('bars-ram', segTotal, 6, 11);
+  renderSegments('bars-disk', segTotal, 12, 11);
+  renderSegments('bars-net', segTotal, 8, 11);
+  renderSegments('bars-vol', segTotal, 10, 11);
+}
+
+sim.oninput = () => updateDeck(sim.value);
+updateDeck(68);
+
+// Interactive selection of keys and knobs
+const btns = document.querySelectorAll('.deck-btn, .knob-wrap');
+const targetIdDisp = document.getElementById('target-id-disp');
+const targetTypePill = document.getElementById('target-type-pill');
+
+btns.forEach(b => {
+  b.onclick = () => {
+    btns.forEach(x => {
+      x.classList.remove('active');
+      if (x.querySelector('.big-knob')) x.querySelector('.big-knob').classList.remove('active');
+      if (x.querySelector('.small-knob')) x.querySelector('.small-knob').classList.remove('active');
+    });
+    b.classList.add('active');
+    if (b.querySelector('.big-knob')) b.querySelector('.big-knob').classList.add('active');
+    if (b.querySelector('.small-knob')) b.querySelector('.small-knob').classList.add('active');
+
+    const id = b.dataset.id;
+    const name = b.dataset.name;
+    const type = b.dataset.type || 'ROTARY ENCODER';
+
+    targetIdDisp.textContent = `${id} · ${name}`;
+    targetTypePill.textContent = `TYPE: ${type}`;
+  };
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GRACE 7 (AKP03 Dock): expectation registry. proved = evidence records required; planned = covered by tests, no evidence yet; manual = checked by hand (evidence optional). -->
+<expectations version="1">
+  <expectation id="EXP-TOOLING-EVIDENCE" req="REQ-TOOLING-EVIDENCE" kind="proved">
+    <statement>Records written to a sink read back unchanged and in seq order.</statement>
+    <evidence kind="log" event="evidence.self-test" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-HID-PACKETS" req="REQ-HID-PACKETS" kind="planned">
+    <statement>Covered by testProtocolPackets; no evidence emitted yet.</statement>
+  </expectation>
+  <expectation id="EXP-HID-ENCODER-MAP" req="REQ-HID-ENCODER-MAP" kind="planned">
+    <statement>Covered by testEncoderMappingMatchesHardware and testDisplayedWireCodesMatchTheParser.</statement>
+  </expectation>
+  <expectation id="EXP-HID-PRESS-PAIRING" req="REQ-HID-PRESS-PAIRING" kind="proved">
+    <statement>A repeated code of a held key is emitted as its release.</statement>
+    <evidence kind="log" event="hid.press-paired" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-HID-RECONNECT-CLEAN" req="REQ-HID-RECONNECT-CLEAN" kind="proved">
+    <statement>Reset leaves no held code.</statement>
+    <evidence kind="log" event="hid.pairer-reset" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-HID-UNKNOWN-INPUT" req="REQ-HID-UNKNOWN-INPUT" kind="proved">
+    <statement>An unmapped code yields no event and an evidence record.</statement>
+    <evidence kind="log" event="hid.unknown-code" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-LIFE-DISCONNECT-CLEAN" req="REQ-LIFE-DISCONNECT-CLEAN" kind="proved">
+    <statement>After a disconnect no long-press timer is armed; the record counts the ones cancelled.</statement>
+    <evidence kind="log" event="device.disconnect-cleared" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-LIFE-RESTORE" req="REQ-LIFE-RESTORE" kind="manual">
+    <statement>Hardware run with AKP_EVIDENCE_DIR: plug the deck in, unplug and replug, sleep and wake the Mac; each restore leaves a passing device.restored record.</statement>
+    <evidence kind="log" event="device.restored" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-LIFE-SLEEP" req="REQ-LIFE-SLEEP" kind="manual">
+    <statement>Checked by hand on hardware; no evidence point yet.</statement>
+  </expectation>
+  <expectation id="EXP-LIFE-IDLE-WAKE-PRESS" req="REQ-LIFE-IDLE-WAKE-PRESS" kind="manual">
+    <statement>Checked by hand on hardware; no test or evidence.</statement>
+  </expectation>
+  <expectation id="EXP-PROF-CORRUPT-SKIP" req="REQ-PROF-CORRUPT-SKIP" kind="proved">
+    <statement>A corrupt file produces a skip record and the remaining profiles load.</statement>
+    <evidence kind="log" event="profile.corrupt-skipped" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-LOAD-VALID" req="REQ-PROF-LOAD-VALID" kind="proved">
+    <statement>Every loaded profile passes; repairs are listed in data.fixes.</statement>
+    <evidence kind="log" event="profile.normalised" min_records="2" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-BACKUP" req="REQ-PROF-BACKUP" kind="proved">
+    <statement>Each overwrite or delete leaves a byte-identical copy in Backups.</statement>
+    <evidence kind="log" event="profile.backup" min_records="2" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-IMPORT-IDENTITY" req="REQ-PROF-IMPORT-IDENTITY" kind="proved">
+    <statement>Each import has a new id.</statement>
+    <evidence kind="log" event="profile.import-identity" min_records="2" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-AUTOSWITCH" req="REQ-PROF-AUTOSWITCH" kind="proved">
+    <statement>Every decision leaves a profile of the frontmost app or of no app on screen.</statement>
+    <evidence kind="log" event="profile.autoswitch" min_records="9" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-PAGE-REFS" req="REQ-PROF-PAGE-REFS" kind="proved">
+    <statement>After a delete no page link points past the last page.</statement>
+    <evidence kind="log" event="page.references-remapped" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-PROF-LAST-PAGE" req="REQ-PROF-LAST-PAGE" kind="planned">
+    <statement>Covered by testPagesCanBeAddedAndTheLastOneCannotBeDeleted.</statement>
+  </expectation>
+  <expectation id="EXP-PROF-ROUNDTRIP" req="REQ-PROF-ROUNDTRIP" kind="planned">
+    <statement>Covered by the serialization tests.</statement>
+  </expectation>
+  <expectation id="EXP-SETTINGS-BRIGHTNESS" req="REQ-SETTINGS-BRIGHTNESS" kind="proved">
+    <statement>Every write reads back as the clamped value.</statement>
+    <evidence kind="log" event="settings.brightness" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-ACT-LONGPRESS" req="REQ-ACT-LONGPRESS" kind="proved">
+    <statement>Each key event records which action it ran; the sequences press / release / hold, release-after-hold appear exactly as the rules say (testLongPressTiming).</statement>
+    <evidence kind="log" event="key.trigger" min_records="4" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-ACT-AX-REQUIRED" req="REQ-ACT-AX-REQUIRED" kind="manual">
+    <statement>Checked by hand.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-CELL-SIZE" req="REQ-RENDER-CELL-SIZE" kind="proved">
+    <statement>Every render is exactly size x size.</statement>
+    <evidence kind="log" event="render.cell" min_records="10" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-RENDER-DITHER" req="REQ-RENDER-DITHER" kind="proved">
+    <statement>A dithered icon contains only palette colours.</statement>
+    <evidence kind="log" event="render.dither" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-RENDER-CENTERING" req="REQ-RENDER-CENTERING" kind="planned">
+    <statement>Covered by the two centering tests.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-THREADING" req="REQ-RENDER-THREADING" kind="planned">
+    <statement>Covered by testRenderingWorksOffTheMainThread.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-OVERLAYS" req="REQ-RENDER-OVERLAYS" kind="planned">
+    <statement>Covered by the overlay tests.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-WIDGETS" req="REQ-RENDER-WIDGETS" kind="planned">
+    <statement>Covered by the widget tests.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-GIF" req="REQ-RENDER-GIF" kind="planned">
+    <statement>Covered by the GIF tests.</statement>
+  </expectation>
+  <expectation id="EXP-RENDER-FACE" req="REQ-RENDER-FACE" kind="planned">
+    <statement>Covered by the layout tests.</statement>
+  </expectation>
+  <expectation id="EXP-OBS-AUTH" req="REQ-OBS-AUTH" kind="planned">
+    <statement>Covered by testOBSAuthHashing.</statement>
+  </expectation>
+  <expectation id="EXP-OBS-QUIET" req="REQ-OBS-QUIET" kind="manual">
+    <statement>Checked by reading OBSClient; no test.</statement>
+  </expectation>
+  <expectation id="EXP-WIDGET-BADGES" req="REQ-WIDGET-BADGES" kind="planned">
+    <statement>Covered by testBadgeCountParsing.</statement>
+  </expectation>
+  <expectation id="EXP-UI-IDLE-CPU" req="REQ-UI-IDLE-CPU" kind="manual">
+    <statement>Measured by hand with ps; the App target has no tests.</statement>
+  </expectation>
+  <expectation id="EXP-UI-INSPECTOR-FRESH" req="REQ-UI-INSPECTOR-FRESH" kind="planned">
+    <statement>Covered by testInspectorIdentityFollowsControlProfileAndPage (Core.ViewIdentity.inspector); no evidence emitted.</statement>
+  </expectation>
+  <expectation id="EXP-UI-PREVIEW-STABLE" req="REQ-UI-PREVIEW-STABLE" kind="planned">
+    <statement>Covered by testPreviewFingerprintIsStableAndChangesWithTheConfig (Core.ViewIdentity.fingerprint); the test fails if the sorted-keys fix is removed.</statement>
+  </expectation>
+</expectations>

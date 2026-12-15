@@ -1,0 +1,871 @@
+{
+  "appBundleIdentifier" : "com.blackmagic-design.DaVinciResolve",
+  "createdAt" : "2026-09-16T18:02:17Z",
+  "currentPageIndex" : 0,
+  "id" : "89FD71A8-A605-44D5-BD54-B883DCE2D04F",
+  "modifiedAt" : "2026-09-16T18:02:17Z",
+  "name" : "DaVinci Resolve",
+  "pages" : [
+    {
+      "buttons" : {
+        "0" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 33,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.left.to.line"
+            }
+          },
+          "title" : "Trim L"
+        },
+        "1" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 30,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.right.to.line"
+            }
+          },
+          "title" : "Trim R"
+        },
+        "2" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 11,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "scissors"
+            }
+          },
+          "title" : "Cut"
+        },
+        "3" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 51,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "delete.left"
+            }
+          },
+          "title" : "Ripple"
+        },
+        "4" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 6,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.uturn.backward"
+            }
+          },
+          "longPressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 6,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          },
+          "title" : "Undo"
+        },
+        "5" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 34,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.right.to.line.compact"
+            }
+          },
+          "longPressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 31,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "title" : "In"
+        },
+        "6" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 0
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Edit"
+        },
+        "7" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 1
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Tools"
+        },
+        "8" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 2
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Color"
+        }
+      },
+      "encoders" : {
+        "0" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 124,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 123,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 49,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        },
+        "1" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 24,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 27,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 6,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          }
+        },
+        "2" : {
+          "clockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "right"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "left"
+                }
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 46,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        }
+      },
+      "id" : "D14B2392-B726-4362-8EDA-D520C3AD8E72",
+      "name" : "Edit"
+    },
+    {
+      "buttons" : {
+        "0" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 0,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "cursorarrow"
+            }
+          },
+          "title" : "Select"
+        },
+        "1" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 11,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "scissors.circle"
+            }
+          },
+          "title" : "Blade"
+        },
+        "2" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 45,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "pin"
+            }
+          },
+          "title" : "Snap"
+        },
+        "3" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 34,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.right.to.line.compact"
+            }
+          },
+          "title" : "In"
+        },
+        "4" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 31,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "arrow.left.to.line.compact"
+            }
+          },
+          "title" : "Out"
+        },
+        "5" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 8,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "doc.on.doc"
+            }
+          },
+          "longPressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 9,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "title" : "Copy"
+        },
+        "6" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 0
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Edit"
+        },
+        "7" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 1
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Tools"
+        },
+        "8" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 2
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Color"
+        }
+      },
+      "encoders" : {
+        "0" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 124,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 123,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 49,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        },
+        "1" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 24,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 27,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 6,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          }
+        },
+        "2" : {
+          "clockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "right"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "left"
+                }
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 46,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        }
+      },
+      "id" : "27585175-E7BD-4D6E-884F-AACA213A405E",
+      "name" : "Tools"
+    },
+    {
+      "buttons" : {
+        "0" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 5,
+                "option" : true,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "camera.viewfinder"
+            }
+          },
+          "title" : "Still"
+        },
+        "1" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 27,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "paintbrush"
+            }
+          },
+          "title" : "Grade -2"
+        },
+        "2" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 24,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "paintbrush.fill"
+            }
+          },
+          "title" : "Grade -1"
+        },
+        "3" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 1,
+                "option" : true,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "plus.square.on.square"
+            }
+          },
+          "title" : "Node +"
+        },
+        "4" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 2,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "circle.slash"
+            }
+          },
+          "title" : "Node Off"
+        },
+        "5" : {
+          "action" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 2,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          },
+          "imageSource" : {
+            "sfSymbol" : {
+              "name" : "eye.slash"
+            }
+          },
+          "title" : "Bypass"
+        },
+        "6" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 0
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Edit"
+        },
+        "7" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 1
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Tools"
+        },
+        "8" : {
+          "action" : {
+            "switchPage" : {
+              "pageIndex" : 2
+            }
+          },
+          "imageSource" : {
+            "generated" : {
+              "color" : {
+                "b" : 0,
+                "g" : 0,
+                "r" : 0
+              }
+            }
+          },
+          "title" : "Color"
+        }
+      },
+      "encoders" : {
+        "0" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 124,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 123,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 49,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        },
+        "1" : {
+          "clockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 24,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : true,
+                "control" : false,
+                "keyCode" : 27,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 6,
+                "option" : false,
+                "shift" : true
+              }
+            }
+          }
+        },
+        "2" : {
+          "clockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "right"
+                }
+              }
+            }
+          },
+          "counterClockwiseAction" : {
+            "mouse" : {
+              "_0" : {
+                "scroll" : {
+                  "amount" : 5,
+                  "direction" : "left"
+                }
+              }
+            }
+          },
+          "pressAction" : {
+            "hotkey" : {
+              "_0" : {
+                "command" : false,
+                "control" : false,
+                "keyCode" : 46,
+                "option" : false,
+                "shift" : false
+              }
+            }
+          }
+        }
+      },
+      "id" : "93D60261-B831-4A25-95A0-CD75EDEF3091",
+      "name" : "Color"
+    }
+  ]
+}

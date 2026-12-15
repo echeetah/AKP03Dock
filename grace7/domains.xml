@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GRACE 7 (AKP03 Dock): domain classifier for module headers (domain=) and requirements. -->
+<domains version="1">
+  <domain id="DOM-HID" title="Device protocol">USB HID transport, packet framing, input codes, image upload to the AKP03 family</domain>
+  <domain id="DOM-LIFECYCLE" title="Device lifecycle">connect, disconnect, system and display sleep, idle sleep, restoring the deck</domain>
+  <domain id="DOM-PROFILES" title="Profiles">profiles, pages, folders, settings and their storage, auto-switching by app</domain>
+  <domain id="DOM-ACTIONS" title="Actions">what a key, knob or long press does: hotkeys, mouse, apps, URLs, media, shell, shortcuts</domain>
+  <domain id="DOM-RENDER" title="Key rendering">drawing 60x60 key images: icons, dither, widgets, badges, GIFs, face geometry</domain>
+  <domain id="DOM-WIDGETS" title="Live data">system metrics, now playing, Dock badges that widgets show</domain>
+  <domain id="DOM-OBS" title="OBS">OBS WebSocket client and its credentials</domain>
+  <domain id="DOM-UI" title="Configurator">menu bar panel, configurator window, sheets</domain>
+  <domain id="DOM-TOOLING" title="Tooling">evidence, CLI, diagnostics, GRACE 7 checkers</domain>
+</domains>
