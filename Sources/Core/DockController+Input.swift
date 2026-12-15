@@ -1,10 +1,10 @@
-// <module id="Core.DockController.Input" version="1.0.0" domain="DOM-ACTIONS" layer="LAY-ENGINE">
+// <module id="Core.DockController.Input" version="1.1.0" domain="DOM-ACTIONS" layer="LAY-ENGINE">
 //   <purpose>Key and knob events from the deck: press/release pairing into actions, long press, the press that wakes a sleeping deck, knob actions.</purpose>
 //   <context>A long press defers the primary action to release; the press (and release) that wakes the deck runs nothing. Split out of DockController.swift (an extension; stored state stays in the class).</context>
 //   <invariant id="INV-LIFE-DISCONNECT-1" checks="REQ-LIFE-DISCONNECT-CLEAN" accepts="EXP-LIFE-DISCONNECT-CLEAN" proof="device.disconnect-cleared" logs="evidence"/>
 //   <invariant id="INV-ACT-LONGPRESS-1" checks="REQ-ACT-LONGPRESS" accepts="EXP-ACT-LONGPRESS" proof="key.trigger" logs="evidence"/>
 //   <invariant id="INV-LIFE-IDLE-WAKE-1" checks="REQ-LIFE-IDLE-WAKE-PRESS" accepts="EXP-LIFE-IDLE-WAKE-PRESS" proof="key.wake-swallowed" logs="evidence"/>
-//   <changes>[v1.0.0 — split from DockController 2026-12-15]</changes>
+//   <changes>[v1.0.0 — split from DockController 2026-12-15] [v1.1.0 — wake marks cleared by a release in sleep or a fresh press]</changes>
 // </module>
 
 import Foundation
@@ -23,10 +23,19 @@ extension DockController {
         // The wake finishes asynchronously, usually before the key comes back up; that release
         // used to reach the long-press logic below and run the key's primary action.
         if wasSleeping {
-            if case .buttonDown(let b) = event { wakePresses.insert(Int(b.rawValue)) }
+            switch event {
+            case .buttonDown(let b): wakePresses.insert(Int(b.rawValue))
+            // Released while still asleep: nothing left to swallow later. A sleeping deck often
+            // sends only this release (it drops the press), so without this the mark lingered
+            // and swallowed the key's next real release.
+            case .buttonUp(let b): wakePresses.remove(Int(b.rawValue))
+            default: break
+            }
             proveWakeSwallowed(event)
             return
         }
+        // A fresh press after waking starts a new press: any old wake mark for it is stale.
+        if case .buttonDown(let b) = event { wakePresses.remove(Int(b.rawValue)) }
         if case .buttonUp(let b) = event, wakePresses.remove(Int(b.rawValue)) != nil {
             proveWakeSwallowed(event)
             return

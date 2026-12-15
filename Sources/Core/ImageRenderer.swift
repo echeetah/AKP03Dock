@@ -704,8 +704,10 @@ public struct ImageRenderer {
     /// A transient level readout — what a knob shows on a key while it turns: label, the value in
     /// the dot-matrix face, the segmented bar. Same panel layout as the widgets, so it reads as one
     /// of them. Muted shows "MUTE" and an empty bar.
-    public static func renderLevel(title: String, percentage: Double, muted: Bool, size: Int = defaultSize,
-                                   rotate: Bool = false) -> Data? {
+    /// - Parameter fixed: the output has no volume the Mac can read (many audio interfaces);
+    ///   shows "FIXED" and this text (the device name) instead of a number.
+    public static func renderLevel(title: String, percentage: Double, muted: Bool, fixed: String? = nil,
+                                   size: Int = defaultSize, rotate: Bool = false) -> Data? {
         let rect = CGRect(x: 0, y: 0, width: size, height: size)
         guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(),
@@ -720,10 +722,16 @@ public struct ImageRenderer {
 
         let accent = theme.clockAccent.nsColor
         let value = max(0, min(100, percentage))
-        drawPanelTop(title, muted ? "MUTE" : "LEVEL", tagColor: muted ? accent : theme.secondaryForeground.nsColor, size: size)
-        drawPanelReading(muted ? "--" : "\(Int(value.rounded()))", color: muted ? theme.secondaryForeground.nsColor : theme.foreground.nsColor,
-                         fontSize: CGFloat(size) * Panel.readingFont, size: size)
-        drawPanelBar(percentage: muted ? 0 : value, accent: accent, size: size)
+        if let device = fixed {
+            drawPanelTop(title, "FIXED", tagColor: theme.secondaryForeground.nsColor, size: size)
+            drawPanelReading("--", color: theme.secondaryForeground.nsColor, fontSize: CGFloat(size) * Panel.readingFont, size: size)
+            drawPanelFooter(device.uppercased(), size: size)
+        } else {
+            drawPanelTop(title, muted ? "MUTE" : "LEVEL", tagColor: muted ? accent : theme.secondaryForeground.nsColor, size: size)
+            drawPanelReading(muted ? "--" : "\(Int(value.rounded()))", color: muted ? theme.secondaryForeground.nsColor : theme.foreground.nsColor,
+                             fontSize: CGFloat(size) * Panel.readingFont, size: size)
+            drawPanelBar(percentage: muted ? 0 : value, accent: accent, size: size)
+        }
         NSGraphicsContext.current?.flushGraphics()
 
         guard var image = context.makeImage() else { return nil }

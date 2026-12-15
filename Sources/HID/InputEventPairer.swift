@@ -1,4 +1,4 @@
-// <module id="HID.InputEventPairer" version="1.0.0" domain="DOM-HID" layer="LAY-ENGINE">
+// <module id="HID.InputEventPairer" version="1.1.0" domain="DOM-HID" layer="LAY-ENGINE">
 //   <purpose>Turns raw input reports into paired press/release events.</purpose>
 //   <context>The device reports press and release with the same code; knob rotations have no release. A dropped release self-corrects on the next press; reset() runs on every (re)connect.</context>
 //   <map>
@@ -9,7 +9,7 @@
 //   <invariant id="INV-HID-PRESS-PAIRING-1" checks="REQ-HID-PRESS-PAIRING" accepts="EXP-HID-PRESS-PAIRING" proof="hid.press-paired" logs="evidence"/>
 //   <invariant id="INV-HID-RECONNECT-CLEAN-1" checks="REQ-HID-RECONNECT-CLEAN" accepts="EXP-HID-RECONNECT-CLEAN" proof="hid.pairer-reset" logs="evidence"/>
 //   <invariant id="INV-HID-UNKNOWN-INPUT-1" checks="REQ-HID-UNKNOWN-INPUT" accepts="EXP-HID-UNKNOWN-INPUT" proof="hid.unknown-code" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — trust the state byte (report[10]) once seen; alternation only as fallback]</changes>
 // </module>
 
 import Foundation
@@ -55,6 +55,17 @@ public struct InputEventPairer {
     /// Action codes currently held down.
     private var heldCodes: Set<UInt8> = []
 
+    /// Byte 10 of a report carries the key state on the AKP03E: 0x01 pressed, 0x00 released
+    /// (seen on hardware, 2026-12-15). Once a 0x01 has been seen the state byte is trusted;
+    /// until then — or on firmware that never sends it — presses and releases are told apart
+    /// by alternation, as before.
+    ///
+    /// Alternation broke after idle sleep: a sleeping deck drops the *press* and sends only
+    /// the release, so every later report of that key was read the wrong way round — the next
+    /// press became a "release" and its release fired the key's action.
+    static let stateOffset = 10
+    private var firmwareReportsState = false
+
     public init() {}
 
     /// Forget all held state. Call on connect, so a key that was down when the device was
@@ -80,12 +91,23 @@ public struct InputEventPairer {
             return nil
         }
 
+        let state: UInt8? = report.count > Self.stateOffset ? report[Self.stateOffset] : nil
+        if state == 0x01 { firmwareReportsState = true }
+        // nil: no state byte to go on, pair by alternation.
+        let isDown: Bool? = firmwareReportsState ? (state == 0x01) : nil
+
         switch raw {
         case .encoderRotate:
             // No release for a detent — emit it as-is.
             return raw
 
         case .buttonDown(let button):
+            if let down = isDown {
+                if down { heldCodes.insert(code); return .buttonDown(button) }
+                heldCodes.remove(code)
+                Self.provePaired(code)
+                return .buttonUp(button)
+            }
             if heldCodes.insert(code).inserted {
                 return .buttonDown(button)
             } else {
@@ -95,6 +117,12 @@ public struct InputEventPairer {
             }
 
         case .encoderPress(let encoder):
+            if let down = isDown {
+                if down { heldCodes.insert(code); return .encoderPress(encoder) }
+                heldCodes.remove(code)
+                Self.provePaired(code)
+                return .encoderRelease(encoder)
+            }
             if heldCodes.insert(code).inserted {
                 return .encoderPress(encoder)
             } else {

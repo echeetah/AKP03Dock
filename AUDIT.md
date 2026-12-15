@@ -233,3 +233,26 @@ Mac was put to sleep, and the deck went into idle sleep. 2043 evidence records, 
 
 New requirements: `REQ-LIFE-SLEEP` gets evidence (`device.slept`), and `REQ-LIFE-IDLE-WAKE-PRESS` is now proved
 (`key.wake-swallowed`). Gate: 47 tests, 0 failing.
+
+## 8. Hardware run, 0.2.0 (2026-12-15)
+
+The installed app ran with the evidence log and with **raw input reports logged** (`hid.raw`, diagnostics only).
+About 45 000 records across four runs, none failing.
+
+**Found and fixed**
+- **The deck reports the key state in byte 10** (`01` down, `00` up); the app used to guess by alternation.
+  Raw reports also showed that **a sleeping deck drops the press and sends only the release**. That release
+  became a "press"; the next real press was then read as a "release", and its release fired the action —
+  the "lost release" observed in § 7 was in fact a lost press. The pairer now trusts byte 10 once it has seen a
+  `01`. `testStateByteKeepsPairingRightAfterAPressLostInSleep` covers it and fails without the fix. On hardware,
+  after a wake the next press ran its action on press, as it should.
+- **A stale "this key woke the deck" mark** could swallow a later real release (on a long-press key, the end
+  of a short press). It is now cleared by a release during sleep or by a fresh press.
+  `testWakeMarkDoesNotOutliveTheWake` covers it.
+- **Volume readout on outputs without a software volume** (the Audient iD4 here): the knob used to show
+  nothing; the key now says `VOL · FIXED` with the device name. Seen on hardware.
+
+**Verified**
+- The knob volume readout: mute and level shown on the top-right key and restored after 1.5 s.
+- Long press on hardware: hold → long action, release after the hold → nothing, short press → action on
+  release.

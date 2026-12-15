@@ -80,10 +80,14 @@ otherwise only visible by photographing a physical deck.
   These have not been re-verified against hardware the way the encoders were, but the icons
   land in the expected cells and presses fire the expected actions, so the ordering is
   effectively confirmed in use.
-- **The device reports a press and its release with the SAME action code.** There is no
-  separate "up" code and no distinguishing flag: byte 9 carries `0x01` when display button 1
-  goes down, and `0x01` again when it comes back up. `InputEventPairer` tracks which codes are
-  held and turns the second report into a `.buttonUp` / `.encoderRelease`.
+- **The device reports a press and its release with the SAME action code, and byte 10 says
+  which.** Byte 9 carries `0x01` both when display button 1 goes down and when it comes back
+  up; byte 10 is `0x01` for down and `0x00` for up. The state byte was only noticed on
+  2026-12-15, from raw reports logged in a hardware run. Until then `InputEventPairer` paired
+  reports by alternation. That broke after idle sleep: **a sleeping deck drops the press and
+  sends only the release**, so alternation read every later report of that key the wrong way
+  round. The pairer now trusts byte 10 once it has seen a `0x01`, and falls back to alternation
+  for firmware that never sends it.
 
   This was originally misread as "the device only reports presses". The cost was that **every
   button action executed twice** — a hotkey typed itself twice, and an OBS "toggle recording"

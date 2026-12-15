@@ -276,9 +276,14 @@ extension DockController {
         let size = imageSize
         // The media key is posted asynchronously; read the volume a moment later.
         renderQueue.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-            guard let self = self, let reading = SystemVolume.current(),
-                  let frame = ImageRenderer.renderLevel(title: "VOL", percentage: reading.level * 100,
-                                                        muted: reading.muted, size: size, rotate: rotate) else { return }
+            guard let self = self else { return }
+            // An output without a readable volume (many audio interfaces) still gets a readout,
+            // saying so — silence looked like the knob had done nothing.
+            let reading = SystemVolume.current()
+            let fixed = reading == nil ? (SystemVolume.outputName() ?? "Output") : nil
+            guard let frame = ImageRenderer.renderLevel(title: "VOL", percentage: (reading?.level ?? 0) * 100,
+                                                        muted: reading?.muted ?? false, fixed: fixed,
+                                                        size: size, rotate: rotate) else { return }
             self.stateLock.lock()
             self.overlayUntil[key] = Date().addingTimeInterval(Self.levelDisplayDuration)
             self.stateLock.unlock()
@@ -287,8 +292,9 @@ extension DockController {
             try? self.driver.flush()
             Evidence.emit("knob.level", module: "Core.DockController", inv: "INV-ACT-KNOB-LEVEL-1",
                           req: "REQ-ACT-KNOB-LEVEL", exp: "EXP-ACT-KNOB-LEVEL", verdict: .pass,
-                          data: ["encoder": "\(encoder)", "key": "\(key)", "level": "\(Int(reading.level * 100))",
-                                 "muted": "\(reading.muted)"],
+                          data: ["encoder": "\(encoder)", "key": "\(key)",
+                                 "level": reading.map { "\(Int($0.level * 100))" } ?? "fixed",
+                                 "muted": "\(reading?.muted ?? false)"],
                           human: "volume shown on the key next to the knob")
             let restore = DispatchWorkItem { [weak self] in
                 guard let self = self else { return }

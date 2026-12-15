@@ -1,4 +1,4 @@
-// <module id="HID.AKP03HIDDriver" version="1.0.0" domain="DOM-HID" layer="LAY-IO">
+// <module id="HID.AKP03HIDDriver" version="1.1.0" domain="DOM-HID" layer="LAY-IO">
 //   <purpose>Owns the IOKit HID connection to the deck: matching, seizing, keep-alive, input reports, image and command upload.</purpose>
 //   <context>Device callbacks arrive on the main run loop; onDeviceConnected/onDeviceDisconnected are delivered on main. A seized device must be closed on removal or it cannot be re-seized on reconnect.</context>
 //   <map>
@@ -19,7 +19,7 @@
 //     <symbol name="AKP03HIDDriver.sleep">Put the device to sleep</symbol>
 //     <symbol name="AKP03HIDDriver.shutdown">Shutdown the device (clear + sleep)</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — raw input reports in the evidence log for hardware runs]</changes>
 // </module>
 
 import Foundation
@@ -371,6 +371,16 @@ public class AKP03HIDDriver {
     
     private func handleInputReport(report: UnsafeMutablePointer<UInt8>, length: CFIndex) {
         let data = Array(UnsafeBufferPointer(start: report, count: length))
+
+        // Diagnostics only (a sink is set for hardware runs): every input report as it arrived,
+        // before pairing, so firmware behaviour — what it sends while asleep, whether a release
+        // goes missing on wake — is visible in the log rather than inferred.
+        if Evidence.currentSink != nil {
+            Evidence.emit("hid.raw", module: "HID.AKP03HIDDriver", inv: "", req: "", exp: "", verdict: .info,
+                          data: ["head": data.prefix(12).map { String(format: "%02X", $0) }.joined(separator: " "),
+                                 "code": data.count > 9 ? String(format: "0x%02X", data[9]) : "-"],
+                          human: "raw input report")
+        }
 
         ackLock.lock()
         let waiter = ackWaiter

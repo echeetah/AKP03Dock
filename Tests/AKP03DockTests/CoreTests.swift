@@ -1496,3 +1496,54 @@ extension AKP03DockTests {
         _ = InputDevices.cameraInUse()
     }
 }
+
+extension AKP03DockTests {
+    /// Hardware run 2026-12-15: byte 10 is the key state (01 down, 00 up), and a sleeping deck
+    /// drops the press and sends only the release. With alternation that release became a
+    /// "press", the next press a "release", and its release fired the action. With the state
+    /// byte each report means what it says.
+    func testStateByteKeepsPairingRightAfterAPressLostInSleep() {
+        func report(_ code: UInt8, _ state: UInt8) -> [UInt8] {
+            var r = [UInt8](repeating: 0, count: 512)
+            r[0] = 0x41; r[9] = code; r[10] = state
+            return r
+        }
+        var pairer = InputEventPairer()
+        // Awake: a normal press and release teaches the pairer the deck sends state.
+        guard case .buttonDown? = pairer.event(from: report(0x02, 1)),
+              case .buttonUp? = pairer.event(from: report(0x02, 0)) else { return XCTFail("normal press") }
+        // Asleep: only the release arrives.
+        guard case .buttonUp? = pairer.event(from: report(0x02, 0)) else { return XCTFail("lone release must read as a release") }
+        // Awake again: the next press is a press, its release a release.
+        guard case .buttonDown? = pairer.event(from: report(0x02, 1)) else { return XCTFail("next press must be a press") }
+        guard case .buttonUp? = pairer.event(from: report(0x02, 0)) else { return XCTFail("and its release a release") }
+        // Knob press uses the same byte.
+        guard case .encoderPress? = pairer.event(from: report(0x35, 1)),
+              case .encoderRelease? = pairer.event(from: report(0x35, 0)) else { return XCTFail("knob press") }
+    }
+}
+
+extension AKP03DockTests {
+    /// Hardware run 2026-12-15: a sleeping deck often sends only a key's release. That release
+    /// must not leave a "this key woke the deck" mark behind, or the key's next real release —
+    /// on a long-press key, the end of a short press — is swallowed.
+    func testWakeMarkDoesNotOutliveTheWake() {
+        let controller = DockController()
+        let harmless = Action.multiAction(actions: [], delayMs: 0)
+        var page = Page(name: "test")
+        page.buttons[0] = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: harmless,
+                                       title: nil, longPressAction: harmless)
+        controller.activePage = page
+        let records = capturingEvidence {
+            controller.setSleepingForTesting(true)
+            controller.handleDeviceEvent(.buttonDown(.button0))   // the press that woke it…
+            controller.handleDeviceEvent(.buttonUp(.button0))     // …released while still asleep
+            controller.setSleepingForTesting(false)
+            controller.handleDeviceEvent(.buttonDown(.button0))   // a later, normal short press
+            controller.handleDeviceEvent(.buttonUp(.button0))
+            RunLoop.main.run(until: Date().addingTimeInterval(DockController.longPressThreshold * 1.4))
+        }
+        XCTAssertEqual(records.filter { $0.event == "key.trigger" }.compactMap { $0.data["trigger"] }, ["release"],
+                       "the short press after the wake runs its action once, on release")
+    }
+}
