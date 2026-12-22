@@ -86,12 +86,6 @@ public class AKP03HIDDriver {
     /// Called on main thread when a device event is received.
     public var onEvent: ((DeviceEvent) -> Void)?
 
-    /// Called on the main thread with the raw action code of every non-empty input report,
-    /// before it is interpreted. Purely for diagnostics: the mapping from action code to
-    /// physical knob/button is reverse-engineered, so this is how you check it against real
-    /// hardware without trusting `AKP03Protocol.parseInputReport`. Leave nil in normal use.
-    public var onRawActionCode: ((UInt8) -> Void)?
-    
     // MARK: - State
 
     /// Whether a device is currently connected.
@@ -392,11 +386,9 @@ public class AKP03HIDDriver {
         ackLock.unlock()
         waiter?(data)
 
-        if let rawHandler = onRawActionCode, let code = AKP03Protocol.rawActionCode(data) {
-            DispatchQueue.main.async { rawHandler(code) }
-        }
-
-        if let event = eventPairer.event(from: data) {
+        let event = eventPairer.event(from: data)
+        RawInputLog.shared.record(data, event: event)
+        if let event = event {
             DispatchQueue.main.async { [weak self] in
                 self?.onEvent?(event)
             }

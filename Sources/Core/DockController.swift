@@ -129,13 +129,6 @@ public class DockController: ObservableObject {
             StatusMonitor.requestAccessibilityPermissions()
         }
 
-        // Scripts drive the deck over a private local socket (akp03-cli press/set-text/...).
-        let server = ControlServer { [weak self] line in
-            self?.handleControlCommand(line) ?? "error app is shutting down"
-        }
-        do { try server.start(); controlServer = server }
-        catch { Log.error("[DockController] Control socket failed to start: \(error)") }
-
         // 3. Setup Action Executor callbacks
         actionExecutor.onActionFailed = { [weak self] message in self?.lastError = message }
         actionExecutor.onSwitchProfile = { [weak self] profileID in
@@ -389,10 +382,6 @@ public class DockController: ObservableObject {
     var toggledOn: Set<String> = []
     /// Current mode of each knob that has modes, as "pageID#encN" → index. Main thread.
     var knobModes: [String: Int] = [:]
-    /// Images that scripts put on keys over the control socket, by key. Main thread; never saved.
-    var scriptOverrides: [Int: ImageSource] = [:]
-    /// The control socket; started with the controller.
-    var controlServer: ControlServer?
 
     /// Runs an action, first warning if it needs Accessibility permission we don't have.
     /// Keys whose press woke the deck; their release is swallowed too.

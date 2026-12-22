@@ -7,7 +7,7 @@
 //   <map>
 //     <symbol name="DockController.currentMode">a knob's current mode (its own actions without modes)</symbol>
 //     <symbol name="DockController.isToggledOn">whether a toggle key is in its second state</symbol>
-//     <symbol name="DockController.displayedConfig">the key as shown: a script's image, else a toggle's second icon, else its own</symbol>
+//     <symbol name="DockController.displayedConfig">the key as shown: a toggle that is on shows its second icon</symbol>
 //   </map>
 //   <changes>[v1.0.0 — split from DockController 2026-12-15] [v1.1.0 — wake marks cleared by a release in sleep or a fresh press] [v1.2.0 — double tap, toggle keys]</changes>
 // </module>
@@ -222,7 +222,6 @@ extension DockController {
     public func displayedConfig(at index: Int, on page: Page) -> ButtonConfig {
         var config = page.buttons[index] ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
         if let on = config.toggleImageSource, isToggledOn(index, on: page) { config.imageSource = on }
-        if let script = scriptOverrides[index] { config.imageSource = script }
         return config
     }
 

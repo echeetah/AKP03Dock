@@ -9,5 +9,5 @@
   <domain id="DOM-WIDGETS" title="Live data">system metrics, now playing, Dock badges that widgets show</domain>
   <domain id="DOM-OBS" title="OBS">OBS WebSocket client and its credentials</domain>
   <domain id="DOM-UI" title="Configurator">menu bar panel, configurator window, sheets</domain>
-  <domain id="DOM-TOOLING" title="Tooling">evidence, CLI, diagnostics, GRACE 7 checkers</domain>
+  <domain id="DOM-TOOLING" title="Tooling">evidence, diagnostics, GRACE 7 checkers</domain>
 </domains>

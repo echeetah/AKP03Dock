@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Which code folders get a generated AGENTS.md (tools: scripts/grace7/agents_map.py). -->
 <agents_map version="1">
-  <folder path="Sources/HID"/><folder path="Sources/Core"/><folder path="Sources/App"/><folder path="Sources/CLI"/>
+  <folder path="Sources/HID"/><folder path="Sources/Core"/><folder path="Sources/App"/>
 </agents_map>

@@ -32,24 +32,13 @@ at login, plus an optional configurator window.
 | `HID` | `Sources/HID` | — | IOKit device I/O, wire protocol, image encoding. No app logic. |
 | `Core` | `Sources/Core` | HID | Controller, profiles, actions, widgets, OBS, rendering. No SwiftUI. |
 | `App` | `Sources/App` | HID, Core | SwiftUI menu bar + configurator. |
-| `CLI` | `Sources/CLI` | HID, Core | `akp03-cli`, a bare driver harness + hardware diagnostics. |
 
-`Core` must stay SwiftUI-free so it is testable and so the CLI can link it.
+`Core` must stay SwiftUI-free so it is testable.
 
-### CLI diagnostics
+### Diagnostics
 
-Both work without touching profiles, and `--render-sheet` needs no hardware at all:
-
-```bash
-swift run akp03-cli --watch-input          # raw action code + current interpretation, per event
-swift run akp03-cli --render-sheet out.png # contact sheet of every widget
-swift run akp03-cli --render-icon <bundle-id> out.png  # one app-icon key, badge and all
-swift run akp03-cli --diagnose-size        # screen-size residual test
-swift run akp03-cli --diagnose-align       # rotation/centring calibration target
-```
-
-`--render-sheet` is the fast way to check widget layout: text colliding with the gauge arc is
-otherwise only visible by photographing a physical deck.
+Setup → Copy Diagnostics includes the last raw input reports (`HID.RawInputLog`). The key-size,
+rotation and contact-sheet probes lived in `akp03-cli`, removed after v0.3.0; that tag still has them.
 
 ## Hardware facts (established, do not re-derive)
 
@@ -58,13 +47,11 @@ otherwise only visible by photographing a physical deck.
 - The matching HID interface is the one with **usage page `0xFFA0`, usage `1`**. The device
   exposes others; opening the wrong one does nothing useful.
 - The device is opened with **`kIOHIDOptionsTypeSeizeDevice`**, so only one process can hold
-  it. If images stop appearing, check for a stale `akp03-cli` or a second app instance:
+  it. If images stop appearing, check for a second app instance:
   ```bash
-  pkill -9 -f akp03-cli; pkill -9 -f AKP03DockApp
+  pkill -9 -f AKP03DockApp
   ```
-  (Note the two separate commands — `pkill -f "a\|b"` does *not* work in zsh; that mistake
-  once left five processes holding the device and invalidated a whole diagnostic session.)
-- **Key image size is 60x60.** Measured on hardware with `akp03-cli --diagnose-size`, which
+- **Key image size is 60x60.** Measured on hardware with the former `akp03-cli --diagnose-size`, which
   floods each key and overpaints it at candidate sizes. The independent Rust `ajazz-sdk` uses the
   same value. **The firmware clips anything
   larger**, which is why test patterns rendered at 68 and 72 produced pixel-identical
@@ -119,12 +106,8 @@ an action configured on the large knob fired when the small left knob was turned
 
 Indices follow the configurator's preview layout so "Knob 1" is the knob the user is pointing
 at. `testEncoderMappingMatchesHardware` locks this in — do not reorder the constants to look
-tidier. Re-measure at any time with:
-
-```bash
-pkill -9 -f AKP03DockApp          # the device is seized exclusively
-swift run akp03-cli --watch-input # prints raw code + current interpretation per event
-```
+tidier. Re-measure at any time: press the
+controls, then Setup → Copy Diagnostics lists each raw code with its current interpretation.
 
 ## Wire protocol (`AKP03Protocol`)
 
@@ -572,8 +555,8 @@ the picture to a different geometry and back. The boot logo is the one legitimat
 the stretching resize, since it is authored at the panel's own 240x320 aspect.
 
 Rotation is applied **inside** `ImageRenderer.render`, so callers pass `rotate:` and get
-device-ready bytes. Diagnostics in `Sources/CLI/main.swift` bypass the renderer and must apply
-rotation themselves — forgetting to do so once produced a diagnostic where "everything was in
+device-ready bytes. Anything that bypasses the renderer must apply
+rotation itself — forgetting to do so once produced a diagnostic where "everything was in
 the wrong place", which nearly sent the size investigation down another wrong path.
 
 Six icon styles: SF Symbol, live widget, animated GIF, colour+text, custom image file, and

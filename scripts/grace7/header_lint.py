@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # <module id="scripts.grace7.header_lint" version="1.0.0" domain="DOM-TOOLING" layer="LAY-IO">
 #   <purpose>GRACE 7 header linter: the module header must match the code and the registries (classifiers, map of declarations, invariant anchors), and no legacy START/END markup may remain.</purpose>
-#   <context>Finding codes H01–H18 are listed in docs/GRACE7.md. Library modules map their public declarations; executables (App, CLI) map their top-level types. Exit 1 on any finding.</context>
+#   <context>Finding codes H01–H18 are listed in docs/GRACE7.md. Library modules map their public declarations; the App executable maps its top-level types. Exit 1 on any finding.</context>
 #   <changes>[v1.0.0 — ported from Datum (GRACE 7 reproduction), 2026-12-15]</changes>
 # </module>
 import os, re, sys
 from common import *
 
-EXECUTABLES = ("Sources/App/", "Sources/CLI/")
+EXECUTABLES = ("Sources/App/",)
 PUB_TYPE = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*public\s+(?:final\s+|indirect\s+)?(?:struct|class|enum|actor|protocol)\s+(\w+)")
 PUB_FUNC = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*public\s+(?:static\s+|nonisolated\s+|mutating\s+|override\s+|final\s+)*func\s+(\w+)")
 TOP_TYPE = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:public\s+|private\s+|fileprivate\s+|internal\s+|final\s+)*(?:struct|class|enum|actor|protocol)\s+(\w+)")

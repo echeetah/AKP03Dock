@@ -15,8 +15,6 @@ APP_BUNDLE="$DIST_DIR/$APP_NAME"
 
 echo "==> Building ($CONFIG)..."
 swift build -c "$CONFIG" --package-path "$ROOT_DIR" --product AKP03DockApp
-# The CLI too: a stale akp03-cli would not know the control commands and would open the deck itself.
-swift build -c "$CONFIG" --package-path "$ROOT_DIR" --product akp03-cli
 
 echo "==> Assembling app bundle at $APP_BUNDLE"
 rm -rf "$APP_BUNDLE"

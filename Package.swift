@@ -8,7 +8,6 @@ let package = Package(
     ],
     products: [
         .executable(name: "AKP03DockApp", targets: ["App"]),
-        .executable(name: "akp03-cli", targets: ["CLI"]),
     ],
     targets: [
         // HID communication layer
@@ -33,13 +32,6 @@ let package = Package(
             name: "App",
             dependencies: ["HID", "Core"],
             path: "Sources/App",
-            exclude: ["AGENTS.md"]
-        ),
-        // CLI PoC for testing
-        .executableTarget(
-            name: "CLI",
-            dependencies: ["HID", "Core"],
-            path: "Sources/CLI",
             exclude: ["AGENTS.md"]
         ),
         // Tests

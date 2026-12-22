@@ -4,6 +4,5 @@
   <layer id="LAY-MODEL" title="Shared types">value types, constants and their coding; no I/O</layer>
   <layer id="LAY-ENGINE" title="Engine logic">orchestration and algorithms; I/O through adapters</layer>
   <layer id="LAY-IO" title="Adapters">IOKit HID, files, UserDefaults, Keychain, WebSocket, AppleScript, Accessibility</layer>
-  <layer id="LAY-CLI" title="CLI">akp03-cli argument parsing and printing</layer>
   <layer id="LAY-UI" title="User interface">SwiftUI views and AppKit glue</layer>
 </layers>

@@ -116,18 +116,19 @@ All items from the audit are closed. Kept here as a record of what was done and 
 - ~~Auto-Switch field re-rendered the deck per keystroke~~ — now committed on Enter or focus
   loss.
 - ~~Dead API~~ — `clearButton` is used by "Clear Button", `shutdown()` runs on app quit,
-  `firmwareQueryReport` was deleted. `setMode` stays; it is used by the CLI probe path.
+  `firmwareQueryReport` was deleted. `setMode` stays, unused, in case an untested model needs it before
+  initialization.
 
 Still open, and genuinely low priority:
 
 - **Display and side button codes are not hardware-verified** the way the encoders now are
   (`0x01`-`0x06`, and `0x25`/`0x30`/`0x31`). They behave correctly in use.
-  `akp03-cli --watch-input` would settle it in a minute.
+  Setup → Copy Diagnostics lists the raw codes and would settle it in a minute.
 
 ## Resolved — icon off-centre in the button window
 
 The firmware addresses a **60x60** cell per key (measured on hardware with
-`akp03-cli --diagnose-size`; the independent Rust `ajazz-sdk` agrees), while the opening in the
+the former `akp03-cli --diagnose-size`; the independent Rust `ajazz-sdk` agrees), while the opening in the
 button cap is slightly larger (~66px) and the cell sits off-centre inside it: measured on
 hardware, ~1px of margin on the left/bottom against ~5px on the top/right.
 

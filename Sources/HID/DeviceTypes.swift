@@ -116,7 +116,7 @@ public enum DeviceModel: Sendable, CaseIterable, CustomStringConvertible {
     public var bootLogoResolution: (width: Int, height: Int) { (320, 240) }
 
     public var buttonImageResolution: Int {
-        // The AKP03E (3002) is 60 px: measured on hardware (akp03-cli --diagnose-size), and the
+        // The AKP03E (3002) is 60 px: measured on hardware (the former akp03-cli --diagnose-size), and the
         // value the independent ajazz-sdk uses, although opendeck-akp03 lists 64 for it.
         if self == .akp03e { return 60 }
         return isProtocol3 ? 64 : 60
@@ -171,7 +171,7 @@ public enum InputActionCode {
     
     // Encoders (Rotation)
     //
-    // MEASURED ON REAL HARDWARE (akp03-cli --watch-input), do not "tidy" these into
+    // MEASURED ON REAL HARDWARE (the former akp03-cli --watch-input), do not "tidy" these into
     // numerical order. Encoder 0 and 1 used to be swapped here, so an action configured on
     // the large knob fired when the small left knob was turned.
     //

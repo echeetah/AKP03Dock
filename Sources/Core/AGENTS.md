@@ -6,10 +6,8 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `ActionExecutor.swift` `Core.ActionExecutor` [DOM-ACTIONS LAY-IO] — Performs actions: synthetic keystrokes and mouse events, launching apps, URLs, media keys, shell commands, Shortcuts, OBS calls.
 - `ActionSummary.swift` `Core.ActionSummary` [DOM-ACTIONS LAY-MODEL] — Short spoken descriptions of actions and keys, for VoiceOver labels on the deck picture.
 - `Animation/GIFAnimator.swift` `Core.GIFAnimator` [DOM-RENDER LAY-ENGINE] — Plays animated GIFs on keys at each frame's own delay.
-- `ControlSocket.swift` `Core.ControlSocket` [DOM-ACTIONS LAY-IO] — A local Unix socket so scripts can drive the deck: one command line in, one reply line out. The server and the client both live here.
 - `DeckFaceLayout.swift` `Core.DeckFaceLayout` [DOM-RENDER LAY-MODEL] — Physical geometry of the AKP03E face in millimetres, used to draw the configurator mockup.
-- `Diagnostics.swift` `Core.Diagnostics` [DOM-PROFILES LAY-MODEL] — The text behind "Copy Diagnostics": versions, the deck, settings and the recent log, with nothing personal.
-- `DockController+Control.swift` `Core.DockController.Control` [DOM-ACTIONS LAY-ENGINE] — The commands scripts send over the control socket: press a key, put text or an image on a key, clear it, switch page, read the status.
+- `Diagnostics.swift` `Core.Diagnostics` [DOM-PROFILES LAY-MODEL] — The text behind "Copy Diagnostics": versions, the deck, settings, raw input codes and the recent log, with nothing personal.
 - `DockController+Input.swift` `Core.DockController.Input` [DOM-ACTIONS LAY-ENGINE] — Key and knob events from the deck: press/release pairing into actions, long press, the press that wakes a sleeping deck, knob actions.
   - INV-LIFE-DISCONNECT-1 → REQ-LIFE-DISCONNECT-CLEAN / EXP-LIFE-DISCONNECT-CLEAN (proof `device.disconnect-cleared`): When the device goes away, widget and GIF updates stop and every pending long press is cancelled, so no hold action runs
   - INV-ACT-LONGPRESS-1 → REQ-ACT-LONGPRESS / EXP-ACT-LONGPRESS (proof `key.trigger`): With a long press bound, holding 0.5 s runs the long action and the release runs nothing; a shorter press runs the prima

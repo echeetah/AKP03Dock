@@ -216,7 +216,7 @@ final class AKP03DockTests: XCTestCase {
     }
 
     /// Locks in the encoder mapping measured on real hardware with
-    /// `akp03-cli --watch-input`. These action codes are NOT in numerical index order, and
+    /// the former `akp03-cli --watch-input`. These action codes are NOT in numerical index order, and
     /// encoders 0 and 1 were once swapped here — which made an action configured on the large
     /// knob fire when the small left knob was turned. Do not "tidy" these into order.
     ///
@@ -1717,51 +1717,26 @@ extension AKP03DockTests {
 }
 
 extension AKP03DockTests {
-    /// The socket is private to the user, and a line sent by the client reaches the handler
-    /// and comes back.
-    func testControlSocketRoundTripAndPermissions() throws {
-        let path = "/tmp/akp-\(UUID().uuidString.prefix(8)).sock"
-        let server = ControlServer(path: path) { "ok echo \($0)" }
-        try server.start()
-        defer { server.stop() }
-        let attributes = try FileManager.default.attributesOfItem(atPath: path)
-        XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
-
-        let expectation = expectation(description: "reply")
-        var reply = ""
-        DispatchQueue.global().async {
-            reply = (try? ControlClient.send("status now", path: path)) ?? "failed"
-            expectation.fulfill()
+    /// Copy Diagnostics carries the raw codes: known ones decoded, unknown ones flagged,
+    /// acknowledgements only counted, and no more than the last `capacity` lines.
+    func testRawInputLogKeepsCodesForDiagnostics() {
+        func report(_ code: UInt8, _ state: UInt8) -> [UInt8] {
+            var d = [UInt8](repeating: 0, count: 512); d[0] = 0x41; d[9] = code; d[10] = state; return d
         }
-        wait(for: [expectation], timeout: 5)
-        XCTAssertEqual(reply, "ok echo status now")
-        XCTAssertThrowsError(try ControlClient.send("x", path: "/tmp/akp-none.sock"))
-    }
+        let log = RawInputLog()
+        log.record(report(0x00, 0), event: nil)
+        log.record(report(0x01, 1), event: .buttonDown(.button0))
+        log.record(report(0x77, 1), event: nil)
+        XCTAssertEqual(log.lines().count, 3)
+        XCTAssertTrue(log.lines()[0].contains("code 0x01") && log.lines()[0].contains("buttonDown(Display Button 0"))
+        XCTAssertTrue(log.lines()[1].contains("code 0x77") && log.lines()[1].hasSuffix("not recognised"))
+        XCTAssertTrue(log.lines()[2].hasPrefix("Reports without a code: 1, last [41"))
+        for _ in 0..<(RawInputLog.capacity + 5) { log.record(report(0x02, 1), event: nil) }
+        XCTAssertEqual(log.lines().count, RawInputLog.capacity + 1)
 
-    /// Script text covers a key until cleared and never reaches the profile.
-    func testControlCommandsOverrideWithoutSaving() {
+        RawInputLog.shared.record(report(0x78, 1), event: nil)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let controller = DockController(profileManager: ProfileManager(directory: dir))
-        var profile = Profile(name: "Ctl")
-        profile.pages = [Page(), Page()]
-        profile.pages[0].buttons[1] = ButtonConfig(imageSource: .sfSymbol(name: "star"))
-        controller.activeProfile = profile
-        controller.activePage = profile.pages[0]
-        let page = profile.pages[0]
-
-        XCTAssertEqual(controller.handleControlCommand("set-text 2 BUILD OK"), "ok")
-        guard case .generated(_, let text) = controller.displayedConfig(at: 1, on: page).imageSource
-        else { return XCTFail("text not shown") }
-        XCTAssertEqual(text, "BUILD OK")
-        guard case .sfSymbol? = controller.activePage?.buttons[1]?.imageSource else { return XCTFail("profile changed") }
-        XCTAssertTrue(controller.handleControlCommand("status").contains("overrides=2"))
-        XCTAssertEqual(controller.handleControlCommand("clear 2"), "ok")
-        guard case .sfSymbol = controller.displayedConfig(at: 1, on: page).imageSource else { return XCTFail("not cleared") }
-
-        XCTAssertTrue(controller.handleControlCommand("set-text 7 x").hasPrefix("error"), "buttons 7-9 have no screen")
-        XCTAssertTrue(controller.handleControlCommand("set-image 1 /nope.png").hasPrefix("error"))
-        XCTAssertTrue(controller.handleControlCommand("page 9").hasPrefix("error"))
-        XCTAssertTrue(controller.handleControlCommand("dance").hasPrefix("error"))
+        XCTAssertTrue(DockController(profileManager: ProfileManager(directory: dir)).diagnostics().contains("code 0x78"))
     }
 }
 

@@ -21,7 +21,7 @@ code is closed: the tools here are Datum's own implementation of the published i
 ## Module header
 
 Every file in `Sources/` starts with one XML header in `//` comments: id, version, domain, layer, purpose, context
-(what does not follow from the code), a map of the public declarations (top-level types for the `App` and `CLI`
+(what does not follow from the code), a map of the public declarations (top-level types for the `App`
 executables), and one-line invariants:
 
 ```

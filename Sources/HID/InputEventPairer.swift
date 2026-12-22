@@ -27,7 +27,7 @@ import Foundation
 /// a hotkey typed itself twice, and an OBS "toggle recording" button toggled twice and so
 /// appeared to do nothing at all.
 ///
-/// Measured on real hardware with `akp03-cli --watch-input`, holding a key for three seconds:
+/// Measured on real hardware with the former `akp03-cli --watch-input`, holding a key for three seconds:
 ///
 /// ```
 /// [170.498s] raw 0x01     <- pressed

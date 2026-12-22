@@ -24,7 +24,7 @@ import HID
 public struct ImageRenderer {
     
     // 60x60 is the AKP03/AKP03E key image size, measured on hardware with
-    // `akp03-cli --diagnose-size`; the independent Rust ajazz-sdk uses the same value.
+    // the former `akp03-cli --diagnose-size`; the independent Rust ajazz-sdk uses the same value.
     //
     // Leftover boot-logo pixels around the icons are NOT a size problem — the boot logo is
     // painted across the whole 320x240 panel, while key images only ever cover their own

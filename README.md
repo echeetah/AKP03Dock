@@ -23,7 +23,6 @@ at idle).
 - **Toggle keys**: presses alternate two actions, and the key shows a second icon while it is on.
 - Knobs: separate actions for left, right and press, or **modes** — the press steps through volume, scroll,
   zoom, track and brightness, and the key above shows which mode is on.
-- **Scriptable**: `akp03-cli press 4`, `set-text 2 "BUILD OK"`, `page 2` drive the running app.
 
 **What the keys show**
 - **Live widgets** in a dot-matrix panel style: CPU, RAM, disk, network, battery, clock, now playing,
@@ -44,7 +43,7 @@ at idle).
 - A dark or light configurator (Setup → Appearance), or one that follows macOS.
 - Profiles are saved with automatic backups, before every overwrite or delete.
 - Import asks first when a profile would run shell commands or Shortcuts.
-- Setup → Copy Diagnostics puts versions, the deck and the recent log on the clipboard for a bug report.
+- Setup → Copy Diagnostics puts versions, the deck, raw input codes and the recent log on the clipboard for a bug report.
 - An optional daily update check (Setup → Check for Updates Daily, off by default): one anonymous request to
   the GitHub releases API, and a notice in the menu bar popover when a newer version is out.
 - Import and export of profiles, with ready-made [presets](presets/README.md) for DaVinci Resolve (edit, tools
@@ -60,8 +59,8 @@ at idle).
 
 The second group shares the AKP03's input codes; key size and rotation come from the
 [opendeck-akp03](https://github.com/4ndv/opendeck-akp03) device table and have not been checked here.
-If you have one of the untested models, an issue with Setup → Copy Diagnostics and the result of
-`akp03-cli --watch-input` helps a lot.
+If you have one of the untested models, press every key and knob once, then open an issue
+with Setup → Copy Diagnostics: it includes the raw input codes.
 
 ## Requirements
 
@@ -106,36 +105,9 @@ certificate keeps the Accessibility permission across rebuilds; the script expla
 The script builds for the Mac it runs on. A universal (Intel + Apple Silicon) bundle is not wired up yet;
 `swift build -c release --arch arm64 --arch x86_64` builds the binary, but the script does not package it.
 
-### Scripting the running app
+### Rendering without a device
 
-While the app runs, `akp03-cli` drives it over a local socket that only your user can open
-(`~/Library/Application Support/AKP03Dock/control.sock`). Keys are numbered as on the deck: 1–6 the
-screen keys, 7–9 the buttons below. Text and images set this way are temporary: they cover the key
-until `clear` or until the app quits, and are never saved into the profile.
-
-```bash
-akp03-cli status                      # ok connected=true ... page=1/3 overrides=
-akp03-cli press 4                     # run key 4's action
-akp03-cli set-text 2 "BUILD OK"       # show text on key 2
-akp03-cli set-image 3 ~/Pictures/ci-red.png
-akp03-cli clear all
-akp03-cli page 2
-```
-
-Replies start with `ok` or `error`; the exit code is 0, 1 (error) or 2 (app not running), so a
-script can turn a key into a build light, a timer or a status display.
-
-### Command line
-
-With the app quit, `akp03-cli` also talks to the deck directly:
-
-```bash
-swift run akp03-cli --watch-input      # print raw input codes: which key or knob sent what
-swift run akp03-cli --diagnose-size    # find the real key image size on an unknown model
-swift run akp03-cli --diagnose-align   # check image rotation and centring
-```
-
-The app binary also renders itself for screenshots and checks without a device:
+The app binary renders itself for screenshots and checks without a device:
 
 ```bash
 .build/debug/AKP03DockApp --render-window shot.png [--sheet menubar|setup|obs|symbols]
@@ -148,7 +120,6 @@ The app binary also renders itself for screenshots and checks without a device:
 Sources/HID    USB HID transport, protocol, input pairing, image encoding   (no AppKit UI)
 Sources/Core   controller, profiles, actions, rendering, widgets, OBS
 Sources/App    SwiftUI menu bar app and configurator
-Sources/CLI    akp03-cli
 ```
 
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** — protocol notes, threading rules, rendering pipeline, and the
@@ -162,8 +133,8 @@ Sources/CLI    akp03-cli
 ## Contributing
 
 Issues and pull requests are welcome. Run `python3 scripts/grace7/regression_gate.py` before sending a PR; it
-runs the tests and the requirement checks. For a bug with the device, include the model, the firmware version
-from the window header, and what `akp03-cli --watch-input` prints.
+runs the tests and the requirement checks. For a bug with the device, reproduce it and paste
+Setup → Copy Diagnostics: it has the model, the firmware version and the raw input codes.
 
 ## License
 

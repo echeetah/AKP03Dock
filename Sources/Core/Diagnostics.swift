@@ -1,5 +1,5 @@
 // <module id="Core.Diagnostics" version="1.0.0" domain="DOM-PROFILES" layer="LAY-MODEL">
-//   <purpose>The text behind "Copy Diagnostics": versions, the deck, settings and the recent log, with nothing personal.</purpose>
+//   <purpose>The text behind "Copy Diagnostics": versions, the deck, settings, raw input codes and the recent log, with nothing personal.</purpose>
 //   <map>
 //     <symbol name="DockController.diagnostics">builds the report</symbol>
 //   </map>
@@ -39,8 +39,10 @@ extension DockController {
             "Errors this session: \(Log.errorCount)",
             "Last error: \(lastError ?? "-")",
             "",
-            "Recent log (\(Log.recent().count) lines):",
+            "Input reports, as the deck sent them (last \(RawInputLog.capacity)):",
         ]
+        lines += RawInputLog.shared.lines()
+        lines += ["", "Recent log (\(Log.recent().count) lines):"]
         lines += Log.recent()
         // Log lines can carry file paths; keep the user name out of the report.
         let home = NSHomeDirectory()
