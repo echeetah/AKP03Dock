@@ -253,9 +253,22 @@ struct ProfileTabsView: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
-            controller.importProfile(from: url)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        // A shared profile can run code on a key press. List what it would run and ask first.
+        if let risks = try? controller.risksOfProfile(at: url), !risks.isEmpty {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "This profile runs commands"
+            let lines = risks.prefix(12).map { "• \($0.location) — \($0.kind.rawValue): \($0.detail.prefix(120))" }
+            let more = risks.count > 12 ? "\n…and \(risks.count - 12) more" : ""
+            alert.informativeText = "Its keys can run these as you, with your permissions:\n\n"
+                + lines.joined(separator: "\n") + more
+                + "\n\nImport it only if you trust where it came from."
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Import Anyway")
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
         }
+        controller.importProfile(from: url)
     }
 
     private func chooseAutoSwitchApp(forProfileAt index: Int) {

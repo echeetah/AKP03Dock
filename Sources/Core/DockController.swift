@@ -3,6 +3,7 @@
 //   <context>@Published state is main-thread only; render work snapshots it before hopping to renderQueue. A long press defers the primary action to release.</context>
 //   <map>
 //     <symbol name="DockController">Central controller coordinating HID hardware, active profiles, actions, widgets, OBS, and animations</symbol>
+//     <symbol name="DockController.setAllowUntestedDevices">turns untested N3-family models on or off and restarts the driver</symbol>
 //     <symbol name="DockController.start">Initialize and start the Dock controller. Safe to call more than once — subsequent</symbol>
 //   </map>
 //   <invariant id="INV-LIFE-SLEEP-1" checks="REQ-LIFE-SLEEP" accepts="EXP-LIFE-SLEEP" proof="device.slept" logs="evidence"/>
@@ -109,7 +110,7 @@ public class DockController: ObservableObject {
             self.activeProfile = profileManager.activeProfile
             self.activePage = profileManager.activePage
         } catch {
-            print("[DockController] Failed to load profiles: \(error)")
+            Log.error("[DockController] Failed to load profiles: \(error)")
         }
 
         // 2. Check Permissions
@@ -119,7 +120,7 @@ public class DockController: ObservableObject {
         // changes on every rebuild), System Settings still shows the app as allowed while
         // every synthetic keystroke and scroll is silently dropped. This line is the fastest
         // way to tell "permission actually missing" apart from "action wired up wrong".
-        print("[DockController] Accessibility trusted: \(self.isAccessibilityGranted)")
+        Log.info("[DockController] Accessibility trusted: \(self.isAccessibilityGranted)")
         if !self.isAccessibilityGranted {
             // Ask at launch rather than waiting for the user to open the configurator and
             // notice the banner. This app is headless — at login it shows no window at all,
@@ -128,7 +129,15 @@ public class DockController: ObservableObject {
             StatusMonitor.requestAccessibilityPermissions()
         }
 
+        // Scripts drive the deck over a private local socket (akp03-cli press/set-text/...).
+        let server = ControlServer { [weak self] line in
+            self?.handleControlCommand(line) ?? "error app is shutting down"
+        }
+        do { try server.start(); controlServer = server }
+        catch { Log.error("[DockController] Control socket failed to start: \(error)") }
+
         // 3. Setup Action Executor callbacks
+        actionExecutor.onActionFailed = { [weak self] message in self?.lastError = message }
         actionExecutor.onSwitchProfile = { [weak self] profileID in
             guard let self = self else { return }
             if let index = self.profiles.firstIndex(where: { $0.id == profileID }) {
@@ -157,7 +166,7 @@ public class DockController: ObservableObject {
                                                      profiles: self.profiles,
                                                      activeIndex: self.activeProfileIndex,
                                                      baseProfileID: self.baseProfileID) {
-                print("[DockController] Auto-switching to \(self.profiles[target].name) for \(bundleID)")
+                Log.info("[DockController] Auto-switching to \(self.profiles[target].name) for \(bundleID)")
                 self.switchProfile(to: target, automatically: true)
             } else {
                 // No profile change, but "launch app" keys show whether their app is frontmost,
@@ -175,7 +184,7 @@ public class DockController: ObservableObject {
 
         statusMonitor.onSystemWillSleep = { [weak self] in
             guard let self = self, self.isConnected else { return }
-            print("[DockController] System sleeping: turning off display")
+            Log.info("[DockController] System sleeping: turning off display")
             self.widgetEngine.stopAll()
             self.gifAnimator.stopAll()
             do {
@@ -190,7 +199,7 @@ public class DockController: ObservableObject {
             // macOS sends two wakes (system, then screens) about a second apart; restoring on
             // both re-initialised and repainted the deck twice. Only a deck that is asleep needs it.
             guard let self = self, self.isConnected, self.isSleeping else { return }
-            print("[DockController] System woke: restoring display")
+            Log.info("[DockController] System woke: restoring display")
             self.wakeAndRefresh()
         }
 
@@ -241,7 +250,7 @@ public class DockController: ObservableObject {
         // 7. Setup HID Driver Events
         driver.onDeviceConnected = { [weak self] model in
             guard let self = self else { return }
-            print("[DockController] Device connected: \(model)")
+            Log.info("[DockController] Device connected: \(model)")
             DispatchQueue.main.async {
                 self.isConnected = true
                 self.detectedModel = model
@@ -276,7 +285,24 @@ public class DockController: ObservableObject {
         // and status dots work after a login-launch without opening the configurator.
         obsClient.connectIfConfigured()
 
+        // Opt-in update check, at most once a day (off unless switched on in Setup).
+        UpdateChecker.shared.checkIfDue()
+
         // 9. Start HID Driver
+        driver.allowUntestedDevices = SettingsStore.shared.allowUntestedDevices
+        driver.start()
+    }
+
+    /// Turns matching of untested N3-family devices on or off; restarts the driver so the
+    /// USB matching follows. Main thread.
+    public func setAllowUntestedDevices(_ allow: Bool) {
+        SettingsStore.shared.allowUntestedDevices = allow
+        guard hasStarted else { return }
+        // stop() does not report a disconnect; clear the deck state ourselves so nothing
+        // talks to the closed handle until the driver finds the deck again.
+        if isConnected { deviceDidDisconnect() }
+        driver.stop()
+        driver.allowUntestedDevices = allow
         driver.start()
     }
 
@@ -307,7 +333,7 @@ public class DockController: ObservableObject {
     /// Safe to call from any thread.
     func reportError(_ error: Error, context: String) {
         let message = "\(context): \(error.localizedDescription)"
-        print("[DockController] \(message)")
+        Log.info("[DockController] \(message)")
         DispatchQueue.main.async { [weak self] in
             self?.lastError = message
         }
@@ -355,6 +381,18 @@ public class DockController: ObservableObject {
     /// Buttons whose long-press action already fired during the current hold, so the
     /// subsequent release doesn't also fire the short action.
     var longPressFired: Set<Int> = []
+    /// Single presses waiting for the double-tap window to close, by button. Main thread.
+    var pendingSingleTaps: [Int: DispatchWorkItem] = [:]
+    /// Buttons whose current press was the second of a double tap: their release runs nothing.
+    var doubleTapFired: Set<Int> = []
+    /// Toggle keys that are on, as "pageID#index". Main thread; kept while the app runs.
+    var toggledOn: Set<String> = []
+    /// Current mode of each knob that has modes, as "pageID#encN" → index. Main thread.
+    var knobModes: [String: Int] = [:]
+    /// Images that scripts put on keys over the control socket, by key. Main thread; never saved.
+    var scriptOverrides: [Int: ImageSource] = [:]
+    /// The control socket; started with the controller.
+    var controlServer: ControlServer?
 
     /// Runs an action, first warning if it needs Accessibility permission we don't have.
     /// Keys whose press woke the deck; their release is swallowed too.

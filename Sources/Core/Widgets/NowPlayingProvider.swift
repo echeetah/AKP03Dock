@@ -9,6 +9,7 @@
 // </module>
 
 import Foundation
+import HID
 import AppKit
 
 /// Reads the currently playing track from Music.app and Spotify.
@@ -160,7 +161,7 @@ public final class NowPlayingProvider {
         if let error = error {
             // Expected and unremarkable when Automation permission hasn't been granted, or
             // when the player quits between the running-check and the query.
-            print("[NowPlaying] AppleScript failed: \(error[NSAppleScript.errorMessage] ?? error)")
+            Log.error("[NowPlaying] AppleScript failed: \(error[NSAppleScript.errorMessage] ?? error)")
             return nil
         }
         return result.stringValue

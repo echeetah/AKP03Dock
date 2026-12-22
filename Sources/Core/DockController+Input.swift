@@ -1,10 +1,15 @@
-// <module id="Core.DockController.Input" version="1.1.0" domain="DOM-ACTIONS" layer="LAY-ENGINE">
+// <module id="Core.DockController.Input" version="1.2.0" domain="DOM-ACTIONS" layer="LAY-ENGINE">
 //   <purpose>Key and knob events from the deck: press/release pairing into actions, long press, the press that wakes a sleeping deck, knob actions.</purpose>
 //   <context>A long press defers the primary action to release; the press (and release) that wakes the deck runs nothing. Split out of DockController.swift (an extension; stored state stays in the class).</context>
 //   <invariant id="INV-LIFE-DISCONNECT-1" checks="REQ-LIFE-DISCONNECT-CLEAN" accepts="EXP-LIFE-DISCONNECT-CLEAN" proof="device.disconnect-cleared" logs="evidence"/>
 //   <invariant id="INV-ACT-LONGPRESS-1" checks="REQ-ACT-LONGPRESS" accepts="EXP-ACT-LONGPRESS" proof="key.trigger" logs="evidence"/>
 //   <invariant id="INV-LIFE-IDLE-WAKE-1" checks="REQ-LIFE-IDLE-WAKE-PRESS" accepts="EXP-LIFE-IDLE-WAKE-PRESS" proof="key.wake-swallowed" logs="evidence"/>
-//   <changes>[v1.0.0 — split from DockController 2026-12-15] [v1.1.0 — wake marks cleared by a release in sleep or a fresh press]</changes>
+//   <map>
+//     <symbol name="DockController.currentMode">a knob's current mode (its own actions without modes)</symbol>
+//     <symbol name="DockController.isToggledOn">whether a toggle key is in its second state</symbol>
+//     <symbol name="DockController.displayedConfig">the key as shown: a script's image, else a toggle's second icon, else its own</symbol>
+//   </map>
+//   <changes>[v1.0.0 — split from DockController 2026-12-15] [v1.1.0 — wake marks cleared by a release in sleep or a fresh press] [v1.2.0 — double tap, toggle keys]</changes>
 // </module>
 
 import Foundation
@@ -49,24 +54,34 @@ extension DockController {
             guard let config = page.buttons[index] else { break }
             showPressedFrame(at: index, config: config)
 
-            guard let longPress = config.longPressAction, !longPress.isNone else {
-                // No long press bound: fire immediately on the way down, which feels snappier
-                // and is how every key behaved before long-press existed.
-                print("[DockController] Executing action for button \(index)")
-                Self.proveTrigger(index, "press", longPressBound: false)
-                run(config.action)
+            // Second press inside the double-tap window: the double tap wins, and the single
+            // press waiting for the window to close is dropped.
+            if let pending = pendingSingleTaps.removeValue(forKey: index) {
+                pending.cancel()
+                doubleTapFired.insert(index)
+                if let double = config.doubleTapAction {
+                    Log.info("[DockController] Executing double-tap action for button \(index)")
+                    Self.proveTrigger(index, "double", longPressBound: true)
+                    run(double)
+                }
                 break
             }
 
-            // With a long press bound, the primary action has to wait for release — there is
-            // no way to know a press is short until it ends. Meanwhile, arm a timer so the
-            // long action fires the moment the threshold passes rather than on release: it
-            // gives the user feedback while they are still holding, instead of leaving them
-            // guessing how long is long enough.
+            guard config.defersPrimary else {
+                // Nothing to tell apart: fire on the way down, which feels snappiest.
+                Log.info("[DockController] Executing action for button \(index)")
+                Self.proveTrigger(index, "press", longPressBound: false)
+                runPrimary(of: config, at: index, on: page)
+                break
+            }
+
+            // With a long press bound, arm a timer so the long action fires the moment the
+            // threshold passes rather than on release: the user gets feedback while holding.
+            guard let longPress = config.longPressAction, !longPress.isNone else { break }
             let armed = DispatchWorkItem { [weak self] in
                 guard let self = self else { return }
                 self.longPressFired.insert(index)
-                print("[DockController] Executing long-press action for button \(index)")
+                Log.info("[DockController] Executing long-press action for button \(index)")
                 Self.proveTrigger(index, "hold", longPressBound: true)
                 self.run(longPress)
             }
@@ -81,24 +96,38 @@ extension DockController {
             longPressTimers[index]?.cancel()
             longPressTimers[index] = nil
 
-            guard let config = page.buttons[index],
-                  let longPress = config.longPressAction, !longPress.isNone else { break }
+            guard let config = page.buttons[index], config.defersPrimary else { break }
 
+            if doubleTapFired.remove(index) != nil { break }  // the second tap's release
             if longPressFired.remove(index) != nil {
                 // The long action already ran while the key was held; the release must not
                 // also fire the short one.
                 Self.proveTrigger(index, "release-after-hold", longPressBound: true)
                 break
             }
-            print("[DockController] Executing short-press action for button \(index)")
-            Self.proveTrigger(index, "release", longPressBound: true)
-            run(config.action)
+            guard config.doubleTapAction.map({ !$0.isNone }) ?? false else {
+                Log.info("[DockController] Executing short-press action for button \(index)")
+                Self.proveTrigger(index, "release", longPressBound: true)
+                runPrimary(of: config, at: index, on: page)
+                break
+            }
+            // Wait for a possible second tap before treating this as a single press.
+            let single = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                self.pendingSingleTaps[index] = nil
+                Log.info("[DockController] Executing single-tap action for button \(index)")
+                Self.proveTrigger(index, "release", longPressBound: true)
+                self.runPrimary(of: config, at: index, on: page)
+            }
+            pendingSingleTaps[index] = single
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.doubleTapWindow, execute: single)
 
         case .encoderRotate(let encoderID, let direction):
             let index = Int(encoderID.rawValue)
             if let config = page.encoders[index] {
-                let action = (direction == .clockwise) ? config.clockwiseAction : config.counterClockwiseAction
-                print("[DockController] Executing rotation action for encoder \(index) (\(direction))")
+                let mode = currentMode(of: config, encoder: index, on: page)
+                let action = (direction == .clockwise) ? mode.clockwise : mode.counterClockwise
+                Log.info("[DockController] Executing rotation action for encoder \(index) (\(direction))")
                 warnIfInputActionBlocked(action)
                 actionExecutor.execute(action)
                 if Self.showsVolume(action) { showVolumeLevel(forEncoder: index) }
@@ -106,8 +135,16 @@ extension DockController {
 
         case .encoderPress(let encoderID):
             let index = Int(encoderID.rawValue)
-            if let config = page.encoders[index] {
-                print("[DockController] Executing press action for encoder \(index)")
+            if let config = page.encoders[index], config.hasModes {
+                // With modes, the press steps to the next one and shows its name.
+                let key = Self.modeKey(page: page, encoder: index)
+                let next = ((knobModes[key] ?? 0) + 1) % config.allModes.count
+                knobModes[key] = next
+                Log.info("[DockController] Encoder \(index) mode \(next + 1): \(config.allModes[next].name)")
+                showKnobMode(forEncoder: index, name: config.allModes[next].name,
+                             position: next + 1, of: config.allModes.count)
+            } else if let config = page.encoders[index] {
+                Log.info("[DockController] Executing press action for encoder \(index)")
                 warnIfInputActionBlocked(config.pressAction)
                 actionExecutor.execute(config.pressAction)
                 if Self.showsVolume(config.pressAction) { showVolumeLevel(forEncoder: index) }
@@ -134,7 +171,7 @@ extension DockController {
     /// into multi-action sequences so a hotkey buried in step 3 is still detected.
     static func postsSyntheticInput(_ action: Action) -> Bool {
         switch action {
-        case .hotkey, .mouse:
+        case .hotkey, .mouse, .typeText:
             return true
         case .multiAction(let actions, _):
             return actions.contains(where: postsSyntheticInput)
@@ -150,18 +187,60 @@ extension DockController {
     /// everywhere on the deck.
     public static let longPressThreshold: TimeInterval = 0.5
 
+    /// How soon a second press must follow for a double tap. Only keys with a double tap
+    /// bound wait this long before a single press runs.
+    public static let doubleTapWindow: TimeInterval = 0.3
+
+    /// The primary action, or for a toggle key the half that is due: presses alternate
+    /// `action` and `toggleAction`, and the key's image follows the state.
+    func runPrimary(of config: ButtonConfig, at index: Int, on page: Page) {
+        guard let second = config.toggleAction, !second.isNone else { run(config.action); return }
+        let key = Self.toggleKey(page: page, index: index)
+        let turningOn = !toggledOn.contains(key)
+        if turningOn { toggledOn.insert(key) } else { toggledOn.remove(key) }
+        run(turningOn ? second : config.action)
+        if index < 6 { renderButton(at: index) }
+    }
+
+    static func modeKey(page: Page, encoder: Int) -> String { "\(page.id.uuidString)#enc\(encoder)" }
+
+    /// The knob's current mode; its own actions when it has no modes. Main thread.
+    public func currentMode(of config: EncoderConfig, encoder: Int, on page: Page) -> KnobMode {
+        let modes = config.allModes
+        let i = knobModes[Self.modeKey(page: page, encoder: encoder)] ?? 0
+        return modes[min(i, modes.count - 1)]
+    }
+
+    static func toggleKey(page: Page, index: Int) -> String { "\(page.id.uuidString)#\(index)" }
+
+    /// Whether the toggle key at `index` on `page` is on. Main thread.
+    public func isToggledOn(_ index: Int, on page: Page) -> Bool {
+        toggledOn.contains(Self.toggleKey(page: page, index: index))
+    }
+
+    /// What the key shows: a toggle that is on shows its second image.
+    public func displayedConfig(at index: Int, on page: Page) -> ButtonConfig {
+        var config = page.buttons[index] ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
+        if let on = config.toggleImageSource, isToggledOn(index, on: page) { config.imageSource = on }
+        if let script = scriptOverrides[index] { config.imageSource = script }
+        return config
+    }
+
     /// Device gone: stop everything that would keep talking to it, and drop every pending
     /// long press. A key held while the cable was pulled never sends its release, so an armed
     /// long-press timer used to fire half a second later — running the hold action for a press
     /// nobody finished. Main thread (the driver delivers this on main).
     func deviceDidDisconnect() {
-        print("[DockController] Device disconnected")
+        Log.info("[DockController] Device disconnected")
         widgetEngine.stopAll()
         gifAnimator.stopAll()
-        let armed = longPressTimers.count
+        let armed = longPressTimers.count + pendingSingleTaps.count
         longPressTimers.values.forEach { $0.cancel() }
         longPressTimers.removeAll()
         longPressFired.removeAll()
+        pendingSingleTaps.values.forEach { $0.cancel() }
+        pendingSingleTaps.removeAll()
+        doubleTapFired.removeAll()
         Evidence.emit("device.disconnect-cleared", module: "Core.DockController", inv: "INV-LIFE-DISCONNECT-1",
                       req: "REQ-LIFE-DISCONNECT-CLEAN", exp: "EXP-LIFE-DISCONNECT-CLEAN",
                       verdict: longPressTimers.isEmpty && longPressFired.isEmpty ? .pass : .fail,
@@ -191,7 +270,7 @@ extension DockController {
     /// `release` (short press with a long press bound), `hold` (the long action, at the
     /// threshold) or `release-after-hold` (nothing: the long action already ran).
     static func proveTrigger(_ button: Int, _ trigger: String, longPressBound: Bool) {
-        let allowed = longPressBound ? ["release", "hold", "release-after-hold"] : ["press"]
+        let allowed = longPressBound ? ["release", "hold", "release-after-hold", "double"] : ["press"]
         Evidence.emit("key.trigger", module: "Core.DockController", inv: "INV-ACT-LONGPRESS-1",
                       req: "REQ-ACT-LONGPRESS", exp: "EXP-ACT-LONGPRESS",
                       verdict: allowed.contains(trigger) ? .pass : .fail,

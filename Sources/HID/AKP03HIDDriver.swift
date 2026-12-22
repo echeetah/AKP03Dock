@@ -65,8 +65,8 @@ public enum HIDError: Error, LocalizedError {
 /// Usage:
 /// ```swift
 /// let driver = AKP03HIDDriver()
-/// driver.onDeviceConnected = { model in print("Connected: \(model)") }
-/// driver.onEvent = { event in print("Event: \(event)") }
+/// driver.onDeviceConnected = { model in Log.info("Connected: \(model)") }
+/// driver.onEvent = { event in Log.info("Event: \(event)") }
 /// driver.start()
 /// ```
 public class AKP03HIDDriver {
@@ -75,6 +75,10 @@ public class AKP03HIDDriver {
     
     /// Called on main thread when a compatible AKP03 device is connected.
     public var onDeviceConnected: ((DeviceModel) -> Void)?
+
+    /// Also look for the N3-family models nobody has checked on hardware here. Set before
+    /// `start()`; changing it takes a restart of the driver.
+    public var allowUntestedDevices = false
     
     /// Called on main thread when the device is disconnected.
     public var onDeviceDisconnected: (() -> Void)?
@@ -242,7 +246,7 @@ public class AKP03HIDDriver {
         guard let manager = hidManager else { return }
         
         // Match all known AKP03 VID/PID combinations
-        let matchingCriteria: [[String: Any]] = DeviceModel.allCases.map { model in
+        let matchingCriteria: [[String: Any]] = DeviceModel.matchable(allowUntested: allowUntestedDevices).map { model in
             [
                 kIOHIDVendorIDKey as String: model.vendorID,
                 kIOHIDProductIDKey as String: model.productID,
@@ -271,7 +275,7 @@ public class AKP03HIDDriver {
         
         let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         if result != kIOReturnSuccess {
-            print("[AKP03] Failed to open HID Manager: \(String(format: "0x%08X", result))")
+            Log.error("[AKP03] Failed to open HID Manager: \(String(format: "0x%08X", result))")
         }
     }
     
@@ -301,13 +305,14 @@ public class AKP03HIDDriver {
         
         let result = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
         guard result == kIOReturnSuccess else {
-            print("[AKP03] Failed to open device: \(String(format: "0x%08X", result))")
+            Log.error("[AKP03] Failed to open device: \(String(format: "0x%08X", result))")
             return
         }
 
-        print("[AKP03] Found interface: Vendor 0x\(String(format:"%04X", vendorID)), Product 0x\(String(format:"%04X", productID)), UsagePage: 0x\(String(format:"%X", usagePage)), Usage: \(usageId)")
+        Log.info("[AKP03] Found interface: Vendor 0x\(String(format:"%04X", vendorID)), Product 0x\(String(format:"%04X", productID)), UsagePage: 0x\(String(format:"%X", usagePage)), Usage: \(usageId)")
 
-        guard let model = DeviceModel.allCases.first(where: { $0.vendorID == vendorID && $0.productID == productID }) else {
+        guard let model = DeviceModel.matchable(allowUntested: allowUntestedDevices)
+                .first(where: { $0.vendorID == vendorID && $0.productID == productID }) else {
             // We opened the device but it's not a model we recognize — close it again
             // so we don't leave it seized for nothing.
             IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))

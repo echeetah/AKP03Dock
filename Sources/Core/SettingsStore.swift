@@ -29,6 +29,7 @@ public final class SettingsStore {
         static let deckThemeID = "com.akp03dock.settings.deckThemeID"
         static let ditherStyle = "com.akp03dock.settings.ditherStyle"
         static let idleSleepMinutes = "com.akp03dock.settings.idleSleepMinutes"
+        static let allowUntestedDevices = "com.akp03dock.settings.allowUntestedDevices"
         static let obsHost = "com.akp03dock.settings.obsHost"
         static let obsPort = "com.akp03dock.settings.obsPort"
         static let obsConfigured = "com.akp03dock.settings.obsConfigured"
@@ -87,6 +88,13 @@ public final class SettingsStore {
     public var idleSleepMinutes: Int {
         get { defaults.integer(forKey: Keys.idleSleepMinutes) }  // 0 (off) is the right default
         set { defaults.set(max(0, newValue), forKey: Keys.idleSleepMinutes) }
+    }
+
+    /// Also connect to N3-family decks nobody has checked on hardware (Mirabox N3, Soomfon,
+    /// Redragon...). Off by default.
+    public var allowUntestedDevices: Bool {
+        get { defaults.bool(forKey: Keys.allowUntestedDevices) }
+        set { defaults.set(newValue, forKey: Keys.allowUntestedDevices) }
     }
 
     // MARK: - OBS Connection

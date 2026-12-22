@@ -15,6 +15,7 @@
 // </module>
 
 import Foundation
+import HID
 import CryptoKit
 import Combine
 
@@ -91,7 +92,7 @@ public class OBSClient: ObservableObject {
     /// app delegate.
     public func connectIfConfigured() {
         guard hasStoredConfiguration else { return }
-        print("[OBSClient] Auto-connecting to previously configured OBS at \(host):\(port)")
+        Log.info("[OBSClient] Auto-connecting to previously configured OBS at \(host):\(port)")
         connect()
     }
 
@@ -150,7 +151,7 @@ public class OBSClient: ObservableObject {
             guard let self = self, !Task.isCancelled else { return }
             self.reconnectTask = nil
             guard !self.userInitiatedDisconnect else { return }
-            print("[OBSClient] Attempting to reconnect to OBS at \(self.host):\(self.port)...")
+            Log.info("[OBSClient] Attempting to reconnect to OBS at \(self.host):\(self.port)...")
             self.openSocket()
         }
     }
@@ -175,7 +176,7 @@ public class OBSClient: ObservableObject {
                 self.listenForMessages()
 
             case .failure(let error):
-                print("[OBSClient] WebSocket error: \(error.localizedDescription)")
+                Log.error("[OBSClient] WebSocket error: \(error.localizedDescription)")
                 DispatchQueue.main.async {
                     self.isConnected = false
                 }
@@ -197,7 +198,7 @@ public class OBSClient: ObservableObject {
             reconnectAttempt = 0
             DispatchQueue.main.async {
                 self.isConnected = true
-                print("[OBSClient] Successfully authenticated & connected to OBS!")
+                Log.info("[OBSClient] Successfully authenticated & connected to OBS!")
             }
             fetchInitialState()
         case 5: // Event
@@ -218,20 +219,13 @@ public class OBSClient: ObservableObject {
             authString = generateAuthResponse(password: password, salt: salt, challenge: challenge)
         }
         
-        var identifyPayload: [String: Any] = [
-            "op": 1,
-            "d": [
-                "rpcVersion": 1,
-                "eventSubscriptions": 0x7FFFFFFF // Subscribe to all events
-            ] as [String: Any]
+        var identify: [String: Any] = [
+            "rpcVersion": 1,
+            "eventSubscriptions": 0x7FFFFFFF // Subscribe to all events
         ]
-        
-        if let authString = authString {
-            var dataDict = identifyPayload["d"] as! [String: Any]
-            dataDict["authentication"] = authString
-            identifyPayload["d"] = dataDict
-        }
-        
+        if let authString = authString { identify["authentication"] = authString }
+        let identifyPayload: [String: Any] = ["op": 1, "d": identify]
+
         sendJSON(identifyPayload)
     }
     
@@ -323,7 +317,7 @@ public class OBSClient: ObservableObject {
               let string = String(data: data, encoding: .utf8) else { return }
         webSocketTask?.send(.string(string)) { error in
             if let error = error {
-                print("[OBSClient] Failed to send message: \(error)")
+                Log.error("[OBSClient] Failed to send message: \(error)")
             }
         }
     }

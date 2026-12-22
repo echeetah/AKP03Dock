@@ -17,6 +17,7 @@ import Core
 /// Everything on it is live state; nothing is decoration.
 struct MenuBarPopover: View {
     @ObservedObject var controller: DockController
+    @ObservedObject private var updates = UpdateChecker.shared
     let openConfigurator: () -> Void
 
     @AppStorage(IndustrialUI.appearanceKey) private var appearance = IndustrialUI.Appearance.dark.rawValue
@@ -25,6 +26,11 @@ struct MenuBarPopover: View {
         VStack(alignment: .leading, spacing: 14) {
             display
             keyStrip
+
+            if let version = updates.available {
+                Button("Update \(version) Available →") { NSWorkspace.shared.open(UpdateChecker.releasesURL) }
+                    .buttonStyle(.industrialPrimary)
+            }
 
             if controller.profiles.count > 1 {
                 FormField("Profile") {

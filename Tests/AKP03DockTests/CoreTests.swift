@@ -1546,4 +1546,272 @@ extension AKP03DockTests {
         XCTAssertEqual(records.filter { $0.event == "key.trigger" }.compactMap { $0.data["trigger"] }, ["release"],
                        "the short press after the wake runs its action once, on release")
     }
+
+    func testProfileRisksListEveryShellCommandAndShortcut() {
+        var page = Page()
+        page.buttons[2] = ButtonConfig(action: .shellCommand(command: "rm -rf ~/x"),
+                                       longPressAction: .runShortcut(name: "Night"))
+        page.buttons[7] = ButtonConfig(action: .multiAction(actions: [.openURL(url: "https://a"),
+                                                                      .shellCommand(command: "say hi")], delayMs: 0))
+        page.encoders[1] = EncoderConfig(clockwiseAction: .shellCommand(command: "echo r"))
+        page.buttons[0] = ButtonConfig(action: .openURL(url: "https://safe"))
+        let risks = Profile(name: "P", pages: [page]).risks
+        XCTAssertEqual(risks.map(\.location), ["Page 1 · KEY-03", "Page 1 · KEY-03 (long press)",
+                                              "Page 1 · SW-02 (multi)", "Page 1 · ENC-02 right"])
+        XCTAssertEqual(risks.map(\.detail), ["rm -rf ~/x", "Night", "say hi", "echo r"])
+        XCTAssertTrue(Profile(name: "Safe").risks.isEmpty)
+    }
+
+    func testLogKeepsOnlyTheLastLines() {
+        for i in 0..<(Log.capacity + 25) { Log.info("line \(i)") }
+        let kept = Log.recent()
+        XCTAssertEqual(kept.count, Log.capacity)
+        XCTAssertTrue(kept.last!.hasSuffix("line \(Log.capacity + 24)"))
+    }
+
+    func testDiagnosticsHideTheHomeFolder() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let controller = DockController(profileManager: ProfileManager(directory: dir))
+        Log.error("could not read \(NSHomeDirectory())/Library/x.json")
+        let report = controller.diagnostics()
+        XCTAssertTrue(report.contains("could not read ~/Library/x.json"))
+        XCTAssertFalse(report.contains(NSHomeDirectory()))
+        XCTAssertTrue(report.contains("Device: not connected"))
+    }
+}
+
+extension AKP03DockTests {
+    private func scratchController() -> DockController {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        return DockController(profileManager: ProfileManager(directory: dir))
+    }
+
+    /// A key with a double tap: two quick presses run only the double action; one press runs
+    /// the single action once, after the window.
+    func testDoubleTapTiming() {
+        let controller = scratchController()
+        let harmless = Action.multiAction(actions: [], delayMs: 0)
+        var page = Page(name: "test")
+        page.buttons[0] = ButtonConfig(action: harmless, doubleTapAction: harmless)
+        controller.activePage = page
+        let wait = { (s: TimeInterval) in RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        let window = DockController.doubleTapWindow
+        func triggers(_ body: () -> Void) -> [String] {
+            capturingEvidence(body).filter { $0.event == "key.trigger" }.compactMap { $0.data["trigger"] }
+        }
+
+        XCTAssertEqual(triggers {
+            controller.handleDeviceEvent(.buttonDown(.button0)); wait(0.03)
+            controller.handleDeviceEvent(.buttonUp(.button0)); wait(window * 0.3)
+            controller.handleDeviceEvent(.buttonDown(.button0)); wait(0.03)
+            controller.handleDeviceEvent(.buttonUp(.button0)); wait(window * 1.5)
+        }, ["double"], "two quick presses run the double tap and never the single")
+
+        XCTAssertEqual(triggers {
+            controller.handleDeviceEvent(.buttonDown(.button0)); wait(0.03)
+            controller.handleDeviceEvent(.buttonUp(.button0)); wait(window * 0.5)
+        }, [], "a single press waits for the window")
+        XCTAssertEqual(triggers { wait(window) }, ["release"], "then runs once")
+    }
+
+    /// A toggle key alternates its two actions and shows its second icon while on.
+    func testToggleAlternatesAndShowsSecondIcon() {
+        let controller = scratchController()
+        let harmless = Action.multiAction(actions: [], delayMs: 0)
+        var page = Page(name: "test")
+        page.buttons[2] = ButtonConfig(imageSource: .sfSymbol(name: "mic.fill"), action: harmless,
+                                       toggleAction: harmless, toggleImageSource: .sfSymbol(name: "mic.slash.fill"))
+        controller.activePage = page
+        func icon() -> String? {
+            if case .sfSymbol(let n) = controller.displayedConfig(at: 2, on: page).imageSource { return n }
+            return nil
+        }
+        XCTAssertFalse(controller.isToggledOn(2, on: page))
+        XCTAssertEqual(icon(), "mic.fill")
+        controller.handleDeviceEvent(.buttonDown(.button2)); controller.handleDeviceEvent(.buttonUp(.button2))
+        XCTAssertTrue(controller.isToggledOn(2, on: page))
+        XCTAssertEqual(icon(), "mic.slash.fill")
+        controller.handleDeviceEvent(.buttonDown(.button2)); controller.handleDeviceEvent(.buttonUp(.button2))
+        XCTAssertFalse(controller.isToggledOn(2, on: page))
+        XCTAssertEqual(icon(), "mic.fill")
+    }
+
+    /// New fields round-trip, and old profiles without them still decode as nil.
+    func testNewKeyFieldsSurviveJSON() throws {
+        var page = Page()
+        page.buttons[0] = ButtonConfig(action: .typeText(text: "Hi 👋\nthere"), doubleTapAction: .mediaControl(.next),
+                                       toggleAction: .mediaControl(.playPause), toggleImageSource: .sfSymbol(name: "pause"))
+        page.buttons[1] = ButtonConfig(action: .mediaControl(.next))
+        var profile = Profile(name: "New")
+        profile.pages = [page]
+        let back = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)).pages[0]
+        guard case .typeText(let text)? = back.buttons[0]?.action else { return XCTFail("typeText lost") }
+        XCTAssertEqual(text, "Hi 👋\nthere")
+        XCTAssertNotNil(back.buttons[0]?.doubleTapAction)
+        XCTAssertNotNil(back.buttons[0]?.toggleAction)
+        XCTAssertNil(back.buttons[1]?.doubleTapAction)
+        XCTAssertNil(back.buttons[1]?.toggleAction)
+        XCTAssertFalse(back.buttons[1]!.defersPrimary)
+        XCTAssertTrue(back.buttons[0]!.defersPrimary)
+        XCTAssertTrue(DockController.postsSyntheticInput(.typeText(text: "x")))
+    }
+
+    func testDroppedImageBecomesTheKeyIcon() {
+        let controller = scratchController()
+        let profile = Profile(name: "Drop")
+        controller.activeProfile = profile
+        controller.activePage = profile.pages[0]
+        XCTAssertTrue(controller.setKeyImage(at: 1, fileURL: URL(fileURLWithPath: "/tmp/a.PNG")))
+        if case .file(let p)? = controller.activePage?.buttons[1]?.imageSource { XCTAssertEqual(p, "/tmp/a.PNG") }
+        else { XCTFail("png not set") }
+        XCTAssertTrue(controller.setKeyImage(at: 1, fileURL: URL(fileURLWithPath: "/tmp/b.gif")))
+        if case .animatedGIF? = controller.activePage?.buttons[1]?.imageSource {} else { XCTFail("gif not animated") }
+        XCTAssertFalse(controller.setKeyImage(at: 7, fileURL: URL(fileURLWithPath: "/tmp/a.png")), "side buttons have no screen")
+        XCTAssertFalse(controller.setKeyImage(at: 1, fileURL: URL(fileURLWithPath: "/tmp/a.txt")))
+    }
+}
+
+extension AKP03DockTests {
+    /// With modes, the press steps MAIN → VOLUME → SCROLL → MAIN and turning follows the mode;
+    /// without modes nothing changes.
+    func testKnobModesCycleOnPressAndDriveTheTurn() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let controller = DockController(profileManager: ProfileManager(directory: dir))
+        let modes = KnobMode.presets.filter { ["VOLUME", "SCROLL"].contains($0.name) }
+        var page = Page()
+        page.encoders[1] = EncoderConfig(pressAction: .mediaControl(.mute),
+                                         clockwiseAction: .multiAction(actions: [], delayMs: 0),
+                                         counterClockwiseAction: .multiAction(actions: [], delayMs: 0),
+                                         modes: modes, name: "PAN")
+        page.encoders[2] = EncoderConfig(clockwiseAction: .mediaControl(.next))
+        controller.activePage = page
+        let config = page.encoders[1]!
+        XCTAssertEqual(config.allModes.map(\.name), ["PAN", "VOLUME", "SCROLL"])
+        var names: [String] = []
+        for _ in 0..<4 {
+            names.append(controller.currentMode(of: config, encoder: 1, on: page).name)
+            controller.handleDeviceEvent(.encoderPress(.encoder1))
+        }
+        XCTAssertEqual(names, ["PAN", "VOLUME", "SCROLL", "PAN"])
+        // Four presses from PAN land on VOLUME.
+        guard case .mediaControl(.volumeUp) = controller.currentMode(of: config, encoder: 1, on: page).clockwise
+        else { return XCTFail("turning should follow the VOLUME mode") }
+        XCTAssertFalse(page.encoders[2]!.hasModes)
+        XCTAssertEqual(controller.currentMode(of: page.encoders[2]!, encoder: 2, on: page).name, "MAIN")
+    }
+
+    func testKnobModesSurviveJSONAndOldKnobsDecode() throws {
+        var page = Page()
+        page.encoders[0] = EncoderConfig(modes: [KnobMode.presets[0]], name: "X")
+        page.encoders[1] = EncoderConfig()
+        var profile = Profile(name: "Modes")
+        profile.pages = [page]
+        let back = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)).pages[0]
+        XCTAssertEqual(back.encoders[0]?.modes?.first?.name, "VOLUME")
+        XCTAssertEqual(back.encoders[0]?.name, "X")
+        XCTAssertNil(back.encoders[1]?.modes)
+        let frame = ImageRenderer.renderMode(name: "H-SCROLL", position: 2, of: 3, size: 240)
+        XCTAssertNotNil(frame)
+        if let dir = ProcessInfo.processInfo.environment["AKP_MODE_PNG"] { try frame?.write(to: URL(fileURLWithPath: dir)) }
+    }
+}
+
+extension AKP03DockTests {
+    /// The socket is private to the user, and a line sent by the client reaches the handler
+    /// and comes back.
+    func testControlSocketRoundTripAndPermissions() throws {
+        let path = "/tmp/akp-\(UUID().uuidString.prefix(8)).sock"
+        let server = ControlServer(path: path) { "ok echo \($0)" }
+        try server.start()
+        defer { server.stop() }
+        let attributes = try FileManager.default.attributesOfItem(atPath: path)
+        XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+
+        let expectation = expectation(description: "reply")
+        var reply = ""
+        DispatchQueue.global().async {
+            reply = (try? ControlClient.send("status now", path: path)) ?? "failed"
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 5)
+        XCTAssertEqual(reply, "ok echo status now")
+        XCTAssertThrowsError(try ControlClient.send("x", path: "/tmp/akp-none.sock"))
+    }
+
+    /// Script text covers a key until cleared and never reaches the profile.
+    func testControlCommandsOverrideWithoutSaving() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let controller = DockController(profileManager: ProfileManager(directory: dir))
+        var profile = Profile(name: "Ctl")
+        profile.pages = [Page(), Page()]
+        profile.pages[0].buttons[1] = ButtonConfig(imageSource: .sfSymbol(name: "star"))
+        controller.activeProfile = profile
+        controller.activePage = profile.pages[0]
+        let page = profile.pages[0]
+
+        XCTAssertEqual(controller.handleControlCommand("set-text 2 BUILD OK"), "ok")
+        guard case .generated(_, let text) = controller.displayedConfig(at: 1, on: page).imageSource
+        else { return XCTFail("text not shown") }
+        XCTAssertEqual(text, "BUILD OK")
+        guard case .sfSymbol? = controller.activePage?.buttons[1]?.imageSource else { return XCTFail("profile changed") }
+        XCTAssertTrue(controller.handleControlCommand("status").contains("overrides=2"))
+        XCTAssertEqual(controller.handleControlCommand("clear 2"), "ok")
+        guard case .sfSymbol = controller.displayedConfig(at: 1, on: page).imageSource else { return XCTFail("not cleared") }
+
+        XCTAssertTrue(controller.handleControlCommand("set-text 7 x").hasPrefix("error"), "buttons 7-9 have no screen")
+        XCTAssertTrue(controller.handleControlCommand("set-image 1 /nope.png").hasPrefix("error"))
+        XCTAssertTrue(controller.handleControlCommand("page 9").hasPrefix("error"))
+        XCTAssertTrue(controller.handleControlCommand("dance").hasPrefix("error"))
+    }
+}
+
+extension AKP03DockTests {
+    /// Untested N3-family models are matched only when allowed; ids are unique; the tested
+    /// AKP03E keeps its measured 60 px rotated keys.
+    func testUntestedModelsAreOptIn() {
+        let normal = DeviceModel.matchable(allowUntested: false)
+        let all = DeviceModel.matchable(allowUntested: true)
+        XCTAssertEqual(Set(normal), [.akp03, .akp03e, .akp03r, .akp03rRev2])
+        XCTAssertEqual(all.count, 13)
+        let ids = all.map { "\($0.vendorID):\($0.productID)" }
+        XCTAssertEqual(Set(ids).count, ids.count, "no two models share USB ids")
+        XCTAssertTrue(ids.contains("\(0x6603):\(0x1003)"))
+        XCTAssertEqual(DeviceModel.akp03e.buttonImageResolution, 60)
+        XCTAssertTrue(DeviceModel.akp03e.requiresImageRotation)
+        XCTAssertEqual(DeviceModel.soomfonSE.buttonImageResolution, 64)
+        XCTAssertFalse(DeviceModel.miraboxN3_6602_1000.requiresImageRotation)
+        XCTAssertEqual(DeviceModel.allCases.filter(\.isTested), [.akp03e])
+    }
+}
+
+extension AKP03DockTests {
+    func testUpdateVersionsCompare() {
+        XCTAssertTrue(UpdateChecker.isNewer("v0.3.0", than: "0.2.1"))
+        XCTAssertTrue(UpdateChecker.isNewer("0.2.10", than: "0.2.9"))
+        XCTAssertFalse(UpdateChecker.isNewer("v0.2.1", than: "0.2.1"))
+        XCTAssertFalse(UpdateChecker.isNewer("0.2", than: "0.2.0"))
+        XCTAssertFalse(UpdateChecker.isNewer("v0.1.9", than: "0.2.0"))
+    }
+
+    /// A failing command reaches the user instead of doing nothing.
+    func testFailingCommandIsReported() {
+        let executor = ActionExecutor()
+        let reported = expectation(description: "failure reported")
+        executor.onActionFailed = { message in
+            XCTAssertTrue(message.contains("exit 3"))
+            reported.fulfill()
+        }
+        executor.execute(.shellCommand(command: "exit 3"))
+        wait(for: [reported], timeout: 5)
+    }
+}
+
+extension AKP03DockTests {
+    func testAccessibilitySummariesSayWhatKeysDo() {
+        let config = ButtonConfig(action: .openURL(url: "https://github.com/x"), title: "Repo",
+                                  longPressAction: .switchPage(pageIndex: 1), doubleTapAction: .typeText(text: "secret"))
+        XCTAssertEqual(config.accessibilitySummary, "Repo. Open github.com; hold: Page 2; double tap: Type text")
+        XCTAssertFalse(config.accessibilitySummary.contains("secret"), "typed text is not read out")
+        XCTAssertEqual(Action.shellCommand(command: "rm x").summary, "Run command")
+    }
 }

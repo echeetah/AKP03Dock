@@ -19,6 +19,9 @@ struct SetupView: View {
     @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
     @State private var idleSleepMinutes: Int = SettingsStore.shared.idleSleepMinutes
     @State private var ditherStyle: DitherStyle = SettingsStore.shared.ditherStyle
+    @State private var copiedDiagnostics = false
+    @State private var allowUntested = SettingsStore.shared.allowUntestedDevices
+    @State private var checkUpdates = UpdateChecker.shared.isEnabled
 
     @AppStorage(IndustrialUI.appearanceKey) private var appearance = IndustrialUI.Appearance.dark.rawValue
 
@@ -59,6 +62,9 @@ struct SetupView: View {
                     Toggle("Launch at Login", isOn: $launchAtLogin)
                         .toggleStyle(.key)
                         .onChange(of: launchAtLogin) { setLaunchAtLogin($0) }
+                    Toggle("Check for Updates Daily", isOn: $checkUpdates)
+                        .toggleStyle(.key)
+                        .onChange(of: checkUpdates) { UpdateChecker.shared.isEnabled = $0 }
                 }
 
                 FormField("Boot Logo · 320×240") {
@@ -67,6 +73,31 @@ struct SetupView: View {
                         Spacer()
                         Button("Choose Image…") { chooseBootLogo() }
                             .disabled(!controller.isConnected)
+                    }
+                }
+
+                // Other decks of the same family: same input codes, image size and rotation
+                // taken from opendeck-akp03, never checked here.
+                FormField("Devices") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Allow Untested Models", isOn: $allowUntested)
+                            .toggleStyle(.key)
+                            .onChange(of: allowUntested) { controller.setAllowUntestedDevices($0) }
+                        FormNote("Mirabox N3, Soomfon SE, Mars Gaming MSD-TWO, TreasLin N3, Redragon SS-551, AKP03E 1002. If yours works, or the keys look wrong, please open an issue with Copy Diagnostics.")
+                    }
+                }
+
+                // For bug reports: versions, the deck and the recent log, nothing personal.
+                FormField("Diagnostics") {
+                    HStack {
+                        FormNote(copiedDiagnostics ? "Copied. Paste it into a GitHub issue."
+                                 : "Versions, the deck and the recent log. No profiles or names.")
+                        Spacer()
+                        Button("Copy Diagnostics") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(controller.diagnostics(), forType: .string)
+                            copiedDiagnostics = true
+                        }
                     }
                 }
             }

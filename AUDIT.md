@@ -256,3 +256,17 @@ About 45 000 records across four runs, none failing.
 - The knob volume readout: mute and level shown on the top-right key and restored after 1.5 s.
 - Long press on hardware: hold → long action, release after the hold → nothing, short press → action on
   release.
+
+## 9. Hardware run, 0.3.0 (2026-12-22)
+
+**Found and fixed**
+- **The inspector bound "hold = A" to every key it edited** (since the long press was added, in all
+  releases up to 0.2.1). An unset long press loaded as "Hotkey, key code 0" and the next change saved it, so the
+  key acted on release and typed "a" when held. New sub-actions now start as None. Profiles edited with older
+  versions keep the stray binding until it is set to None in the inspector (Long Press → None).
+
+**Verified on an AKP03E**
+- Tap, double tap and hold on one key; toggle with a changing icon; typed text; two quick presses of a
+  multi-action run one after the other; a failing command is reported.
+- Knob modes: all four steps, readable on the key, and turning follows the mode.
+- Allow Untested Models: three driver restarts, the deck back at once and a key press working after each.

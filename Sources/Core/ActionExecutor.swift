@@ -9,6 +9,7 @@
 // </module>
 
 import Foundation
+import HID
 import AppKit
 import Carbon.HIToolbox
 
@@ -22,6 +23,13 @@ public class ActionExecutor {
     /// Return to whichever page opened the current folder.
     public var onFolderBack: (() -> Void)?
     public var obsClient: OBSClient?
+    /// A command or Shortcut that failed: exit status non-zero, or it could not start.
+    /// Called on the main thread with a short message for the user.
+    public var onActionFailed: ((String) -> Void)?
+
+    /// Multi-actions run one after another, never interleaved: a second press of the key
+    /// waits for the first sequence to finish instead of typing over it.
+    private let sequenceQueue = DispatchQueue(label: "com.akp03dock.multiaction", qos: .userInitiated)
     
     public init(obsClient: OBSClient? = nil) {
         self.obsClient = obsClient
@@ -51,6 +59,9 @@ public class ActionExecutor {
             
         case .runShortcut(let name):
             runShortcut(named: name)
+
+        case .typeText(let text):
+            typeText(text)
 
         case .obs(let obsAction):
             obsClient?.executeAction(obsAction)
@@ -216,6 +227,10 @@ public class ActionExecutor {
             keyType = Int32(NX_KEYTYPE_SOUND_DOWN)
         case .mute:
             keyType = Int32(NX_KEYTYPE_MUTE)
+        case .brightnessUp:
+            keyType = Int32(NX_KEYTYPE_BRIGHTNESS_UP)
+        case .brightnessDown:
+            keyType = Int32(NX_KEYTYPE_BRIGHTNESS_DOWN)
         }
         
         func postAuxKey(key: Int32, down: Bool) {
@@ -281,17 +296,56 @@ public class ActionExecutor {
     private func runShortcut(named name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
             // Passed as a separate argument, not interpolated into a shell string, so a
             // shortcut name containing spaces or quotes can't be misparsed.
             process.arguments = ["run", trimmed]
+            process.standardError = Pipe()
+            process.terminationHandler = { [weak self] p in
+                guard p.terminationStatus != 0 else { return }
+                self?.reportFailure("Shortcut \"\(trimmed)\" failed (exit \(p.terminationStatus)). Check its name in Shortcuts.")
+            }
             do {
                 try process.run()
             } catch {
-                print("[ActionExecutor] Could not run shortcut \"\(trimmed)\": \(error)")
+                self.reportFailure("Could not run Shortcut \"\(trimmed)\": \(error.localizedDescription)")
             }
+        }
+    }
+
+    /// Types `text` into the front app with Unicode keyboard events, so any character works
+    /// whatever the keyboard layout. Sent in chunks: one event carries at most 20 UTF-16 units.
+    /// Line breaks are sent as Return presses, which is what text fields expect.
+    private func typeText(_ text: String) {
+        guard !text.isEmpty else { return }
+        let source = CGEventSource(stateID: .hidSystemState)
+        func press(_ units: [UniChar]) {
+            for down in [true, false] {
+                guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { return }
+                e.flags = []
+                e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                e.post(tap: .cghidEventTap)
+            }
+        }
+        func pressReturn() {
+            for down in [true, false] {
+                CGEvent(keyboardEventSource: source, virtualKey: 0x24, keyDown: down)?.post(tap: .cghidEventTap)
+            }
+        }
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        for (i, line) in lines.enumerated() {
+            let units = Array(line.utf16)
+            var start = 0
+            while start < units.count {
+                var end = min(start + 20, units.count)
+                // Never split a surrogate pair (emoji) across two events.
+                if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end -= 1 }
+                press(Array(units[start..<end]))
+                start = end
+            }
+            if i < lines.count - 1 { pressReturn() }
         }
     }
 
@@ -307,20 +361,32 @@ public class ActionExecutor {
     private func executeShellCommand(_ command: String) {
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/zsh")
             process.arguments = ["-c", trimmed]
+            // Not waited on: a long command keeps running. Its exit status still arrives here,
+            // so a failing command is no longer silent.
+            process.terminationHandler = { [weak self] p in
+                guard p.terminationStatus != 0 else { return }
+                let head = String(trimmed.prefix(40))
+                self?.reportFailure("Command failed (exit \(p.terminationStatus)): \(head)")
+            }
             do {
                 try process.run()
             } catch {
-                print("[ActionExecutor] Shell command failed to launch: \(error)")
+                self.reportFailure("Command could not start: \(error.localizedDescription)")
             }
         }
     }
     
+    private func reportFailure(_ message: String) {
+        Log.error("[ActionExecutor] \(message)")
+        DispatchQueue.main.async { [weak self] in self?.onActionFailed?(message) }
+    }
+
     private func executeMultiAction(actions: [Action], delayMs: Int) {
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        sequenceQueue.async { [weak self] in
             for action in actions {
                 self?.execute(action)
                 if delayMs > 0 {

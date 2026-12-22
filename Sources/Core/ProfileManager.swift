@@ -7,6 +7,7 @@
 //     <symbol name="ProfileManager.saveProfile">Save a profile to disk</symbol>
 //     <symbol name="ProfileManager.backups">Snapshots of one profile, newest first. Each is a full profile JSON</symbol>
 //     <symbol name="ProfileManager.exportProfile">Writes a profile to an arbitrary location as shareable JSON</symbol>
+//     <symbol name="ProfileManager.peekProfile">Decodes a profile file without adding it</symbol>
 //     <symbol name="ProfileManager.importProfile">Reads a profile from a file and adds it as a new profile</symbol>
 //     <symbol name="ProfileManager.deleteProfile">Delete a profile</symbol>
 //     <symbol name="ProfileManager.switchProfile">Switch to a profile by index</symbol>
@@ -97,7 +98,7 @@ public class ProfileManager {
             do {
                 return try decoder.decode(Profile.self, from: Data(contentsOf: url))
             } catch {
-                print("[ProfileManager] Skipping unreadable profile \(url.lastPathComponent): \(error)")
+                Log.error("[ProfileManager] Skipping unreadable profile \(url.lastPathComponent): \(error)")
                 Evidence.emit("profile.corrupt-skipped", module: "Core.ProfileManager", inv: "INV-PROF-CORRUPT-SKIP-1",
                               req: "REQ-PROF-CORRUPT-SKIP", exp: "EXP-PROF-CORRUPT-SKIP", verdict: .pass,
                               data: ["file": url.lastPathComponent],
@@ -198,7 +199,7 @@ public class ProfileManager {
                           data: ["backup": destination.lastPathComponent],
                           human: "previous version copied to Backups before it is replaced or deleted")
         } catch {
-            print("[ProfileManager] Could not back up \(url.lastPathComponent): \(error)")
+            Log.error("[ProfileManager] Could not back up \(url.lastPathComponent): \(error)")
         }
     }
 
@@ -280,6 +281,14 @@ public class ProfileManager {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(profile).write(to: url, options: .atomic)
+    }
+
+    /// Reads a profile from a file without adding it, so the caller can look at it first
+    /// (for example at `Profile.risks`).
+    public func peekProfile(at url: URL) throws -> Profile {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Profile.self, from: Data(contentsOf: url))
     }
 
     /// Reads a profile from a file and adds it as a new profile.

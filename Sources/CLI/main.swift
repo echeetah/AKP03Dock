@@ -218,6 +218,25 @@ struct AKP03CLI {
     static func main() {
         setbuf(stdout, nil)
 
+        // Commands for the running app, over its control socket: no device access here.
+        let controlCommands = ["status", "press", "set-text", "set-image", "clear", "page", "help"]
+        if let first = CommandLine.arguments.dropFirst().first, controlCommands.contains(first) {
+            var words = Array(CommandLine.arguments.dropFirst())
+            // A relative image path means relative to where the script runs, not to the app.
+            if first == "set-image", words.count > 2 {
+                words[2] = URL(fileURLWithPath: words[2...].joined(separator: " ")).standardizedFileURL.path
+                words = Array(words[0...2])
+            }
+            do {
+                let reply = try ControlClient.send(words.joined(separator: " "))
+                print(reply)
+                exit(reply.hasPrefix("ok") ? 0 : 1)
+            } catch {
+                FileHandle.standardError.write(Data("\(error)\n".utf8))
+                exit(2)
+            }
+        }
+
         // Handled before touching the device: this diagnostic renders images only and must
         // work with no deck attached.
         if let i = CommandLine.arguments.firstIndex(of: "--render-icon"),

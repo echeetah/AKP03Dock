@@ -62,8 +62,7 @@ extension DockController {
     func renderPlans(for page: Page) -> [Int: KeyRenderPlan] {
         var plans: [Int: KeyRenderPlan] = [:]
         for index in 0..<6 {
-            let config = page.buttons[index] ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
-            plans[index] = renderPlan(for: config)
+            plans[index] = renderPlan(for: displayedConfig(at: index, on: page))
         }
         return plans
     }
@@ -139,7 +138,7 @@ extension DockController {
 
             if current > previous, hasBadgeBaseline {
                 sawIncrease = true
-                print("[DockController] \(bundleID) badge \(previous) -> \(current)")
+                Log.info("[DockController] \(bundleID) badge \(previous) -> \(current)")
                 playAttentionBounce(at: index, config: config)
                 bounced.insert(index)
             }
@@ -232,7 +231,7 @@ extension DockController {
                 try self.driver.flush()
             } catch {
                 // A failed press animation is cosmetic — don't spam `lastError` for it.
-                print("[DockController] Press animation failed on button \(index): \(error)")
+                Log.error("[DockController] Press animation failed on button \(index): \(error)")
                 return
             }
 
@@ -296,6 +295,35 @@ extension DockController {
                                  "level": reading.map { "\(Int($0.level * 100))" } ?? "fixed",
                                  "muted": "\(reading?.muted ?? false)"],
                           human: "volume shown on the key next to the knob")
+            let restore = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                self.stateLock.lock(); self.overlayUntil[key] = nil; self.stateLock.unlock()
+                self.pushNormalFrame(at: key, plan: plan)
+            }
+            self.pendingKeyRestores[key] = restore
+            self.renderQueue.asyncAfter(deadline: .now() + Self.levelDisplayDuration, execute: restore)
+        }
+    }
+
+    /// Shows the knob's new mode ("MODE 2/3 · SCRL", name below) on the key nearest the knob,
+    /// then puts the key back, like the volume readout.
+    func showKnobMode(forEncoder encoder: Int, name: String, position: Int, of count: Int) {
+        guard isConnected, !isSleeping else { return }
+        let key = Self.levelKey(forEncoder: encoder)
+        let blank = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: .none, title: nil)
+        let plan = renderPlan(for: activePage.map { displayedConfig(at: key, on: $0) } ?? blank)
+        let rotate = detectedModel?.requiresImageRotation ?? false
+        let size = imageSize
+        renderQueue.async { [weak self] in
+            guard let self = self,
+                  let frame = ImageRenderer.renderMode(name: name, position: position, of: count,
+                                                       size: size, rotate: rotate) else { return }
+            self.stateLock.lock()
+            self.overlayUntil[key] = Date().addingTimeInterval(Self.levelDisplayDuration)
+            self.stateLock.unlock()
+            self.cancelPendingKeyRestores(forButton: key)
+            try? self.driver.setButtonImage(UInt8(key), jpegData: frame)
+            try? self.driver.flush()
             let restore = DispatchWorkItem { [weak self] in
                 guard let self = self else { return }
                 self.stateLock.lock(); self.overlayUntil[key] = nil; self.stateLock.unlock()
@@ -430,7 +458,8 @@ extension DockController {
         var firstRenderError: Error? = nil
 
         for index in 0..<maxButtons {
-            let config = page.buttons[index] ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
+            // The plan was built on main with toggle state applied; read the image from it.
+            let config = plans[index]?.config ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
 
             // Check for GIF animations
             if case .animatedGIF(let path) = config.imageSource {
@@ -472,7 +501,8 @@ extension DockController {
     public func renderButton(at index: Int) {
         let connected = isConnected
         let page = activePage
-        let config = page?.buttons[index] ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
+        let config = page.map { displayedConfig(at: index, on: $0) }
+            ?? ButtonConfig(imageSource: .generated(color: .black, text: nil))
         let plan = renderPlan(for: config)
         let rotate = plan.rotate
         let imageSize = plan.size

@@ -91,7 +91,7 @@ public class GIFAnimator {
             let url = URL(fileURLWithPath: path)
             guard FileManager.default.fileExists(atPath: path),
                   let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-                print("[GIFAnimator] Could not read GIF at \(path)")
+                Log.error("[GIFAnimator] Could not read GIF at \(path)")
                 self.activeAnimations.removeValue(forKey: buttonIndex)
                 return
             }

@@ -114,20 +114,22 @@ enum MockupSnapshot {
         }
         controller.activePage = controller.activeProfile.flatMap { $0.pages.indices.contains(pageIndex) ? $0.pages[pageIndex] : $0.pages.first }
 
-        // `--sheet obs|symbols|setup` draws one of the sheets instead of the main window.
+        // `--sheet obs|symbols|setup|key|knob` (`--key N` picks the key or knob) draws one of the sheets instead of the main window.
         let root: AnyView
         var size = NSSize(width: 1100, height: 720)
         switch value(after: "--sheet") {
         case "obs": root = AnyView(OBSConfigView(obsClient: controller.obsClient)); size = NSSize(width: 400, height: 260)
         case "setup": root = AnyView(SetupView(controller: controller)); size = NSSize(width: 420, height: 440)
         case "menubar": root = AnyView(MenuBarPopover(controller: controller) {}); size = NSSize(width: 320, height: 520)
+        case "key": root = AnyView(ButtonInspectorView(controller: controller, buttonIndex: value(after: "--key").flatMap(Int.init).map { $0 - 1 } ?? 0)); size = NSSize(width: 380, height: 2200)
+        case "knob": root = AnyView(EncoderInspectorView(controller: controller, encoderIndex: value(after: "--key").flatMap(Int.init).map { $0 - 1 } ?? 0)); size = NSSize(width: 380, height: 1600)
         case "symbols": root = AnyView(SymbolBrowserView { _ in }); size = NSSize(width: 440, height: 520)
         default: root = AnyView(SettingsView(controller: controller))
         }
         if let h = value(after: "--height").flatMap(Double.init) { size.height = h }
         let host = NSHostingView(rootView: root)
         // Sheets take their own height: a fixed guess left white bands above and below.
-        if value(after: "--sheet") != nil {
+        if let sheet = value(after: "--sheet"), !["key", "knob"].contains(sheet) {
             let fit = host.fittingSize
             if fit.height > 0 { size.height = fit.height }
         }

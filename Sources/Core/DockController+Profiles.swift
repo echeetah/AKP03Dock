@@ -8,6 +8,7 @@
 //     <symbol name="DockController.closeFolder">Returns to whichever page opened the current folder</symbol>
 //     <symbol name="DockController.switchProfile">- Parameter automatically: True when the switch was triggered by the frontmost app</symbol>
 //     <symbol name="DockController.switchPage">public func switchPage(to index: Int) {</symbol>
+//     <symbol name="DockController.setKeyImage">puts an image file (or GIF) on a display key, keeping its action</symbol>
 //     <symbol name="DockController.updateButtonConfig">public func updateButtonConfig(at index: Int, config: ButtonConfig) {</symbol>
 //     <symbol name="DockController.moveKey">swap a key of the current page with another key, here or on another page</symbol>
 //     <symbol name="DockController.undo">revert the active profile's last edit (⌘Z)</symbol>
@@ -23,6 +24,7 @@
 //     <symbol name="DockController.exportActiveProfile">Writes the active profile to `url` as shareable JSON</symbol>
 //     <symbol name="DockController.exportProfile">Writes the profile at `index` to `url` as shareable JSON</symbol>
 //     <symbol name="DockController.setAutoSwitchApp">Ties the profile at `index` to an application, or unties it with nil</symbol>
+//     <symbol name="DockController.risksOfProfile">Shell commands and Shortcuts in a profile file, read without importing</symbol>
 //     <symbol name="DockController.importProfile">Imports a profile from `url` and switches to it</symbol>
 //     <symbol name="DockController.deleteProfile">public func deleteProfile(at index: Int) {</symbol>
 //   </map>
@@ -199,6 +201,19 @@ extension DockController {
         }
 
         renderButton(at: index)
+    }
+
+    /// Puts the image at `url` on display key `index`, keeping its action and title. A GIF
+    /// becomes an animation. Returns false for a side button or a file that is not an image.
+    @discardableResult
+    public func setKeyImage(at index: Int, fileURL url: URL) -> Bool {
+        guard index < 6, let page = activePage else { return false }
+        let ext = url.pathExtension.lowercased()
+        guard ["png", "jpg", "jpeg", "gif", "heic", "tiff", "bmp", "webp"].contains(ext) else { return false }
+        var config = page.buttons[index] ?? ButtonConfig()
+        config.imageSource = ext == "gif" ? .animatedGIF(path: url.path) : .file(path: url.path)
+        updateButtonConfig(at: index, config: config)
+        return true
     }
 
     /// Swaps a key of the current page with another key, on this page or another one (drag and
@@ -467,7 +482,7 @@ extension DockController {
         do {
             try driver.shutdown()
         } catch {
-            print("[DockController] Shutdown command failed: \(error)")
+            Log.error("[DockController] Shutdown command failed: \(error)")
         }
     }
 
@@ -523,6 +538,12 @@ extension DockController {
         }
         profiles[index] = profile
         if index == activeProfileIndex { activeProfile = profile }
+    }
+
+    /// The shell commands and Shortcuts in the profile at `url`, read without importing it.
+    /// Throws if the file is not a profile.
+    public func risksOfProfile(at url: URL) throws -> [ProfileRisk] {
+        try profileManager.peekProfile(at: url).risks
     }
 
     /// Imports a profile from `url` and switches to it.

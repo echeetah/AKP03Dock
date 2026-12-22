@@ -18,6 +18,9 @@ public struct EncoderInspectorView: View {
     @State private var pressAction: Action = .none
     @State private var clockwiseAction: Action = .none
     @State private var counterClockwiseAction: Action = .none
+    /// Names of the preset modes switched on, in preset order.
+    @State private var modeNames: [String] = []
+    @State private var mainName: String = ""
     
     public init(controller: DockController, encoderIndex: Int) {
         self.controller = controller
@@ -34,6 +37,8 @@ public struct EncoderInspectorView: View {
         self._pressAction = State(initialValue: config?.pressAction ?? .none)
         self._clockwiseAction = State(initialValue: config?.clockwiseAction ?? .none)
         self._counterClockwiseAction = State(initialValue: config?.counterClockwiseAction ?? .none)
+        self._modeNames = State(initialValue: (config?.modes ?? []).map(\.name))
+        self._mainName = State(initialValue: config?.name ?? "")
     }
 
     /// This knob's real action codes, as measured on hardware. These were literals reading
@@ -106,8 +111,43 @@ public struct EncoderInspectorView: View {
                 }
 
                 // Press Action
-                ActionSelectorBox(title: "Knob Press (Click)", subtitle: "CODE \(encoderCodes.press)", encoderIndex: encoderIndex, action: $pressAction) {
-                    save()
+                if modeNames.isEmpty {
+                    ActionSelectorBox(title: "Knob Press (Click)", subtitle: "CODE \(encoderCodes.press)", encoderIndex: encoderIndex, action: $pressAction) {
+                        save()
+                    }
+                }
+
+                // Modes: the press steps through them, and the key above shows which one is on.
+                ChassisCard(title: "Knob Modes", subtitle: modeNames.isEmpty ? "OFF" : "\(modeNames.count + 1) MODES") {
+                    SolderPadView(label: "PRESS → NEXT_MODE", code: "CODE \(encoderCodes.press)", isConnected: !modeNames.isEmpty)
+                    FormField("Extra Modes") {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                            ForEach(KnobMode.presets.map(\.name), id: \.self) { name in
+                                Toggle(name, isOn: Binding(
+                                    get: { modeNames.contains(name) },
+                                    set: { on in
+                                        var set = Set(modeNames)
+                                        if on { set.insert(name) } else { set.remove(name) }
+                                        modeNames = KnobMode.presets.map(\.name).filter(set.contains)
+                                        save()
+                                    }))
+                                .toggleStyle(.key)
+                            }
+                        }
+                    }
+                    if !modeNames.isEmpty {
+                        FormField("Mode 1 Name (the turn actions above)") {
+                            TextField("MAIN", text: $mainName)
+                                .textFieldStyle(.industrial)
+                                .onChange(of: mainName) { _ in save() }
+                        }
+                    }
+                    Text(modeNames.isEmpty
+                         ? "Switch on extra modes to make the press step through them. The key above the knob shows the mode for a moment."
+                         : "Pressing the knob now steps \(([mainName.isEmpty ? "MAIN" : mainName.uppercased()] + modeNames).joined(separator: " → ")) and back. The press action is replaced while modes are on.")
+                        .font(AppFonts.mono(9.5))
+                        .foregroundColor(IndustrialUI.dim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding()
@@ -118,7 +158,9 @@ public struct EncoderInspectorView: View {
         let config = EncoderConfig(
             pressAction: pressAction,
             clockwiseAction: clockwiseAction,
-            counterClockwiseAction: counterClockwiseAction
+            counterClockwiseAction: counterClockwiseAction,
+            modes: modeNames.isEmpty ? nil : KnobMode.presets.filter { modeNames.contains($0.name) },
+            name: mainName.isEmpty ? nil : mainName.uppercased()
         )
         controller.updateEncoderConfig(at: encoderIndex, config: config)
     }

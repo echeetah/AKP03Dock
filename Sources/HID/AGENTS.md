@@ -13,3 +13,4 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
   - INV-HID-PRESS-PAIRING-1 → REQ-HID-PRESS-PAIRING / EXP-HID-PRESS-PAIRING (proof `hid.press-paired`): The device sends the same code for press and release; the second report of a held code is a release, so an action never 
   - INV-HID-RECONNECT-CLEAN-1 → REQ-HID-RECONNECT-CLEAN / EXP-HID-RECONNECT-CLEAN (proof `hid.pairer-reset`): On (re)connect no key is considered held, so a key that was down when the cable was pulled leaves no phantom press.
   - INV-HID-UNKNOWN-INPUT-1 → REQ-HID-UNKNOWN-INPUT / EXP-HID-UNKNOWN-INPUT (proof `hid.unknown-code`): An action code no control maps to (other firmware or model) is ignored and recorded, never turned into a key event.
+- `Log.swift` `HID.Log` [DOM-TOOLING LAY-IO] — The app's log: unified logging (Console.app, subsystem com.akp03dock.app) plus the last lines in memory for "Copy Diagnostics".

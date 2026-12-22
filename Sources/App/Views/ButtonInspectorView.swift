@@ -52,6 +52,11 @@ public struct ButtonInspectorView: View {
     @State private var obsSourceMute: String = "Mic/Aux"
 
     @State private var longPressStep = MultiActionStep()
+    @State private var doubleTapStep = MultiActionStep()
+    @State private var toggleStep = MultiActionStep()
+    @State private var toggleSymbol: String = ""
+    @State private var toggleImagePath: String = ""
+    @State private var typeTextValue: String = ""
 
     @State private var multiActionSteps: [MultiActionStep] = []
     @State private var multiActionDelayMs: Int = 100
@@ -86,6 +91,7 @@ public struct ButtonInspectorView: View {
         case obsAction = "OBS Studio"
         case shellCommand = "Run Command"
         case runShortcut = "Run Shortcut"
+        case typeText = "Type Text"
         case switchPage = "Switch Page"
         case switchProfile = "Switch Profile"
         case multiAction = "Multi-Action"
@@ -108,11 +114,14 @@ public struct ButtonInspectorView: View {
         case openURL = "Open URL"
         case mediaControl = "Media Control"
         case shellCommand = "Run Command"
+        case typeText = "Type Text"
     }
 
     struct MultiActionStep: Identifiable {
         let id = UUID()
-        var type: SubActionType = .hotkey
+        /// Unset by default. It was `.hotkey`, so opening a key with no long press and changing
+        /// anything saved "hold = A" on it and moved its action to release.
+        var type: SubActionType = .none
         var hotkeyCode: Int = 0
         var cmdKey: Bool = false
         var shiftKey: Bool = false
@@ -123,11 +132,14 @@ public struct ButtonInspectorView: View {
         var mediaAction: MediaAction = .playPause
         var mouse = MouseActionFields()
         var shellCommand: String = ""
+        var text: String = ""
 
         var asAction: Action {
             switch type {
             case .none:
                 return .none
+            case .typeText:
+                return .typeText(text: text)
             case .shellCommand:
                 return .shellCommand(command: shellCommand)
             case .hotkey:
@@ -168,6 +180,9 @@ public struct ButtonInspectorView: View {
             case .shellCommand(let command):
                 step.type = .shellCommand
                 step.shellCommand = command
+            case .typeText(let text):
+                step.type = .typeText
+                step.text = text
             default:
                 // Anything this reduced editor can't represent (multi-action, navigation)
                 // reads back as None rather than being silently mangled into something else.
@@ -207,7 +222,8 @@ public struct ButtonInspectorView: View {
     /// When the primary action actually fires. Binding a long press defers it to release, so
     /// "KEY_DOWN" would be wrong in exactly that case.
     private var primaryTriggerLabel: String {
-        longPressStep.type == .none ? "ON_PRESS (KEY_DOWN)" : "ON_RELEASE (SHORT PRESS)"
+        if doubleTapStep.type != .none { return "AFTER \(Int(DockController.doubleTapWindow * 1000))MS (SINGLE TAP)" }
+        return longPressStep.type == .none ? "ON_PRESS (KEY_DOWN)" : "ON_RELEASE (SHORT PRESS)"
     }
 
     /// The 3 physical push-buttons below the display grid (indices 6-8) have no screen.
@@ -471,6 +487,18 @@ public struct ButtonInspectorView: View {
                         }
                         .onChange(of: targetPageIndex) { _ in save() }
 
+                    case .typeText:
+                        VStack(alignment: .leading, spacing: 6) {
+                            TextField("Text to type", text: $typeTextValue, axis: .vertical)
+                                .lineLimit(1...6)
+                                .textFieldStyle(.industrial)
+                                .onChange(of: typeTextValue) { _ in save() }
+                            Text("Typed into the front app as if from the keyboard. Any characters, emoji included; new lines press Return.")
+                                .font(AppFonts.mono(9.5))
+                                .foregroundColor(IndustrialUI.dim)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
                     case .runShortcut:
                         VStack(alignment: .leading, spacing: 6) {
                             TextField("Shortcut name (exactly as in Shortcuts.app)", text: $shortcutName)
@@ -548,6 +576,54 @@ public struct ButtonInspectorView: View {
                         // Worth stating plainly: binding a long press changes when the
                         // primary action fires, and that surprises people otherwise.
                         Text("Hold for 0.5s to run this. While a long press is bound, the trigger action above fires on release instead of on press — a short press can't be recognised until it ends.")
+                            .font(AppFonts.mono(9.5))
+                            .foregroundColor(IndustrialUI.dim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                // MARK: - Double Tap Section
+                ChassisCard(title: "Double Tap Router", subtitle: "WINDOW \(Int(DockController.doubleTapWindow * 1000))MS") {
+                    SolderPadView(label: "ON_DOUBLE_TAP", code: "CODE \(wireCode) ×2", isConnected: doubleTapStep.type != .none)
+                    FormField("Double Tap Action") {
+                        SegmentGrid(SubActionType.allCases, selection: $doubleTapStep.type, columns: 4) { $0.rawValue }
+                    }
+                    .onChange(of: doubleTapStep.type) { _ in save() }
+                    if doubleTapStep.type != .none {
+                        LongPressActionEditor(step: $doubleTapStep, onChange: save)
+                        Text("Two presses within 0.3s run this. A single press then waits 0.3s before its action runs, to be sure no second press is coming.")
+                            .font(AppFonts.mono(9.5))
+                            .foregroundColor(IndustrialUI.dim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                // MARK: - Toggle Section
+                ChassisCard(title: "Toggle · Second State", subtitle: "A ↔ B") {
+                    SolderPadView(label: "STATE_B", code: "ALTERNATE", isConnected: toggleStep.type != .none)
+                    FormField("Every Other Press") {
+                        SegmentGrid(SubActionType.allCases, selection: $toggleStep.type, columns: 4) { $0.rawValue }
+                    }
+                    .onChange(of: toggleStep.type) { _ in save() }
+                    if toggleStep.type != .none {
+                        LongPressActionEditor(step: $toggleStep, onChange: save)
+                        if !isSideButton {
+                            FormField("Icon While On") {
+                                HStack {
+                                    TextField("SF Symbol, e.g. mic.slash.fill", text: $toggleSymbol)
+                                        .textFieldStyle(.industrial)
+                                        .onChange(of: toggleSymbol) { _ in
+                                            if !toggleSymbol.isEmpty { toggleImagePath = "" }
+                                            save()
+                                        }
+                                    Button("Image…") { chooseToggleImage() }
+                                }
+                            }
+                            if !toggleImagePath.isEmpty {
+                                FormNote((toggleImagePath as NSString).lastPathComponent)
+                            }
+                        }
+                        Text("Presses alternate: the trigger action above, then this one, then the trigger again. The key shows the second icon while it is on.")
                             .font(AppFonts.mono(9.5))
                             .foregroundColor(IndustrialUI.dim)
                             .fixedSize(horizontal: false, vertical: true)
@@ -657,6 +733,9 @@ public struct ButtonInspectorView: View {
         case .runShortcut(let name):
             actionType = .runShortcut
             shortcutName = name
+        case .typeText(let text):
+            actionType = .typeText
+            typeTextValue = text
         case .switchPage(let idx):
             actionType = .switchPage
             targetPageIndex = idx
@@ -677,6 +756,13 @@ public struct ButtonInspectorView: View {
         }
 
         longPressStep = config.longPressAction.map { MultiActionStep.from($0) } ?? MultiActionStep()
+        doubleTapStep = config.doubleTapAction.map { MultiActionStep.from($0) } ?? MultiActionStep()
+        toggleStep = config.toggleAction.map { MultiActionStep.from($0) } ?? MultiActionStep()
+        switch config.toggleImageSource {
+        case .sfSymbol(let name)?: toggleSymbol = name; toggleImagePath = ""
+        case .file(let path)?: toggleImagePath = path; toggleSymbol = ""
+        default: toggleSymbol = ""; toggleImagePath = ""
+        }
     }
     
     private func save() {
@@ -735,6 +821,8 @@ public struct ButtonInspectorView: View {
             action = .shellCommand(command: shellCommand)
         case .runShortcut:
             action = .runShortcut(name: shortcutName)
+        case .typeText:
+            action = .typeText(text: typeTextValue)
         case .switchPage:
             action = .switchPage(pageIndex: targetPageIndex)
         case .switchProfile:
@@ -763,18 +851,36 @@ public struct ButtonInspectorView: View {
             imageSource: imageSource,
             action: action,
             title: title.isEmpty ? nil : title,
-            longPressAction: longPress
+            longPressAction: longPress,
+            doubleTapAction: doubleTapStep.type == .none ? nil : doubleTapStep.asAction,
+            toggleAction: toggleStep.type == .none ? nil : toggleStep.asAction,
+            toggleImageSource: toggleStep.type == .none ? nil
+                : !toggleImagePath.isEmpty ? .file(path: toggleImagePath)
+                : !toggleSymbol.isEmpty ? .sfSymbol(name: toggleSymbol) : nil
         )
         
         controller.updateButtonConfig(at: buttonIndex, config: config)
     }
     
+    private func chooseToggleImage() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .jpeg, .image]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            toggleImagePath = url.path
+            toggleSymbol = ""
+            save()
+        }
+    }
+
     private func clearButton() {
         title = ""
         iconType = .colorText
         solidColor = .black
         actionType = .none
         longPressStep = MultiActionStep()
+        doubleTapStep = MultiActionStep()
+        toggleStep = MultiActionStep()
         let config = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: .none, title: nil)
         controller.updateButtonConfig(at: buttonIndex, config: config)
         // Then blank the key with the protocol's own clear command rather than leaving a
@@ -906,7 +1012,7 @@ struct MultiActionEditor: View {
     }
 
     private func addStep() {
-        steps.append(ButtonInspectorView.MultiActionStep())
+        steps.append(ButtonInspectorView.MultiActionStep(type: .hotkey))
         onChange()
     }
 
@@ -935,6 +1041,12 @@ struct LongPressActionEditor: View {
         switch step.type {
         case .none:
             EmptyView()
+
+        case .typeText:
+            TextField("Text to type", text: $step.text, axis: .vertical)
+                .lineLimit(1...4)
+                .textFieldStyle(.industrial)
+                .onChange(of: step.text) { _ in onChange() }
 
         case .shellCommand:
             TextField("Shell command", text: $step.shellCommand)
@@ -1014,6 +1126,12 @@ struct MultiActionStepRow: View {
             switch step.type {
             case .none:
                 EmptyView()
+
+            case .typeText:
+                TextField("Text to type", text: $step.text, axis: .vertical)
+                    .lineLimit(1...4)
+                    .textFieldStyle(.industrial)
+                    .onChange(of: step.text) { _ in onChange() }
 
             case .shellCommand:
                 TextField("Shell command", text: $step.shellCommand)

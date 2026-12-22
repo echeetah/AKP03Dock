@@ -373,6 +373,11 @@ struct DeckFaceView: View {
                 }
                 // Before .position: after it the view spans the whole face, and so would the drop zone.
                 .keyDragDrop(key: index, controller: controller) { selection = .button(index) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Key \(index + 1)")
+                .accessibilityValue(controller.activePage?.buttons[index]?.accessibilitySummary ?? "Empty")
+                .accessibilityAddTraits(selection == .button(index) ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { selection = .button(index) }
                 .position(pt(DeckFaceLayout.keyCenter(index)))
                 .contextMenu { buttonClipboardMenu(for: index) }
             }
@@ -387,6 +392,11 @@ struct DeckFaceView: View {
                     selection = .button(6 + offset)
                 }
                 .keyDragDrop(key: 6 + offset, controller: controller, round: true) { selection = .button(6 + offset) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Button \(offset + 1) below the keys")
+                .accessibilityValue(controller.activePage?.buttons[6 + offset]?.accessibilitySummary ?? "Empty")
+                .accessibilityAddTraits(selection == .button(6 + offset) ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { selection = .button(6 + offset) }
                 .position(pt(DeckFaceLayout.sideButtonCenter(offset)))
                 .contextMenu { buttonClipboardMenu(for: 6 + offset) }
             }
@@ -400,6 +410,14 @@ struct DeckFaceView: View {
                 ) {
                     selection = .encoder(index)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(index == 0 ? "Large knob" : "Knob \(index + 1)")
+                .accessibilityValue(controller.activePage?.encoders[index].map {
+                    "left: \($0.counterClockwiseAction.summary); right: \($0.clockwiseAction.summary)"
+                        + ($0.hasModes ? "; press: next mode" : "; press: \($0.pressAction.summary)")
+                } ?? "Empty")
+                .accessibilityAddTraits(selection == .encoder(index) ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { selection = .encoder(index) }
                 .position(pt(DeckFaceLayout.knobCenter(index)))
             }
         }
@@ -485,8 +503,18 @@ private struct KeyDragDrop: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onDrag { NSItemProvider(object: "\(keyDragPrefix)\(key)" as NSString) }
-            .onDrop(of: [.plainText], isTargeted: $targeted) { providers in
-                draggedKey(from: providers) { source in
+            .onDrop(of: [.plainText, .fileURL], isTargeted: $targeted) { providers in
+                // An image file from Finder becomes the key's icon; another key swaps places.
+                if let file = providers.first(where: { $0.hasItemConformingToTypeIdentifier("public.file-url") }) {
+                    _ = file.loadObject(ofClass: URL.self) { url, _ in
+                        guard let url = url else { return }
+                        DispatchQueue.main.async {
+                            if controller.setKeyImage(at: key, fileURL: url) { onMoved() }
+                        }
+                    }
+                    return true
+                }
+                return draggedKey(from: providers) { source in
                     if controller.moveKey(source, to: key) { onMoved() }
                 }
             }
@@ -522,7 +550,7 @@ private struct KeyDropTarget: ViewModifier {
 }
 
 extension View {
-    /// Drag this key and drop other keys on it to swap them.
+    /// Drag this key and drop other keys on it to swap them, or drop an image file to use it.
     func keyDragDrop(key: Int, controller: DockController, round: Bool = false, onMoved: @escaping () -> Void) -> some View {
         modifier(KeyDragDrop(key: key, controller: controller, round: round, onMoved: onMoved))
     }

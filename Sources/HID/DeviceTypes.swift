@@ -1,9 +1,10 @@
-// <module id="HID.DeviceTypes" version="1.0.0" domain="DOM-HID" layer="LAY-MODEL">
+// <module id="HID.DeviceTypes" version="1.1.0" domain="DOM-HID" layer="LAY-MODEL">
 //   <purpose>Supported models, USB ids, button and encoder ids, and the wire codes each control sends.</purpose>
 //   <context>Action codes are not in index order; the mapping is locked by testEncoderMappingMatchesHardware.</context>
 //   <map>
 //     <symbol name="USBVendorID">public enum USBVendorID {</symbol>
-//     <symbol name="DeviceModel">Known AJAZZ AKP03 device variants and their capabilities</symbol>
+//     <symbol name="DeviceModel">Known AKP03 / Mirabox N3 family devices and their capabilities</symbol>
+//     <symbol name="DeviceModel.matchable">the models to look for, with or without untested ones</symbol>
 //     <symbol name="DeviceIdentifier">Identifies USB Vendor/Product ID pairs for devices</symbol>
 //     <symbol name="DeviceIdentifier.isKnownDevice">Check if a given VID/PID matches a known AKP03 device</symbol>
 //     <symbol name="InputActionCode">Raw USB HID event codes for the V2 API (AKP03 series)</symbol>
@@ -15,7 +16,7 @@
 //     <symbol name="DeviceConnectionState">Connection state of the AKP03 device</symbol>
 //     <symbol name="AKP03Constants">Hardware constants for the AJAZZ AKP03 device</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — N3 family models behind allowUntested]</changes>
 // </module>
 
 import Foundation
@@ -29,58 +30,108 @@ public enum USBVendorID {
 
 // MARK: - Device Models
 
-/// Known AJAZZ AKP03 device variants and their capabilities.
+/// Known devices of the AKP03 / Mirabox N3 family and their capabilities.
+///
+/// All of them send the same input codes; they differ in USB ids, key image size and rotation.
+/// Only the AKP03E (`0300:3002`) has been checked on hardware here. The others come from the
+/// opendeck-akp03 device table and are matched only when the user turns on untested devices.
 public enum DeviceModel: Sendable, CaseIterable, CustomStringConvertible {
     case akp03
     case akp03e
     case akp03r
     case akp03rRev2
-    
+    case akp03eV1
+    case miraboxN3_6602_1000
+    case miraboxN3_6602_1002
+    case miraboxN3_6603_1002
+    case miraboxN3_6603_1003
+    case soomfonSE
+    case marsGamingMSDTwo
+    case treasLinN3
+    case redragonSS551
+
     public var description: String {
         switch self {
         case .akp03: return "AJAZZ AKP03"
         case .akp03e: return "AJAZZ AKP03E"
         case .akp03r: return "AJAZZ AKP03R"
         case .akp03rRev2: return "AJAZZ AKP03R (Rev 2)"
+        case .akp03eV1: return "AJAZZ AKP03E (1002)"
+        case .miraboxN3_6602_1000: return "Mirabox N3 (6602:1000)"
+        case .miraboxN3_6602_1002: return "Mirabox N3 (6602:1002)"
+        case .miraboxN3_6603_1002: return "Mirabox N3 (6603:1002)"
+        case .miraboxN3_6603_1003: return "Mirabox N3 (6603:1003)"
+        case .soomfonSE: return "Soomfon Stream Controller SE"
+        case .marsGamingMSDTwo: return "Mars Gaming MSD-TWO"
+        case .treasLinN3: return "TreasLin N3"
+        case .redragonSS551: return "Redragon Skyrider SS-551"
         }
     }
-    
-    public var vendorID: UInt16 { USBVendorID.miraboxV2 }
-    
+
+    public var vendorID: UInt16 {
+        switch self {
+        case .akp03, .akp03e, .akp03r, .akp03rRev2, .akp03eV1: return USBVendorID.miraboxV2
+        case .miraboxN3_6602_1000, .miraboxN3_6602_1002: return 0x6602
+        case .miraboxN3_6603_1002, .miraboxN3_6603_1003: return 0x6603
+        case .soomfonSE: return 0x1500
+        case .marsGamingMSDTwo: return 0x0B00
+        case .treasLinN3: return USBVendorID.miraboxV1
+        case .redragonSS551: return 0x0200
+        }
+    }
+
     public var productID: UInt16 {
         switch self {
         case .akp03: return 0x1001
         case .akp03e: return 0x3002
         case .akp03r: return 0x1003
         case .akp03rRev2: return 0x3003
+        case .akp03eV1: return 0x1002
+        case .miraboxN3_6602_1000: return 0x1000
+        case .miraboxN3_6602_1002, .miraboxN3_6603_1002: return 0x1002
+        case .miraboxN3_6603_1003: return 0x1003
+        case .soomfonSE: return 0x3001
+        case .marsGamingMSDTwo, .treasLinN3: return 0x1001
+        case .redragonSS551: return 0x2000
         }
     }
-    
+
+    /// Checked on real hardware. The rest are matched only with untested devices allowed.
+    public var isTested: Bool { self == .akp03e }
+
+    /// The models that were supported before untested devices could be switched on.
+    public var isLegacySupported: Bool { [.akp03, .akp03e, .akp03r, .akp03rRev2].contains(self) }
+
+    /// Newer firmware ("protocol 3" in opendeck-akp03): 64 px keys, rotated.
+    var isProtocol3: Bool {
+        [.akp03rRev2, .miraboxN3_6603_1002, .miraboxN3_6603_1003, .soomfonSE, .treasLinN3, .redragonSS551].contains(self)
+    }
+
     public var buttonCount: Int { 9 }
     public var displayButtonCount: Int { 6 }
     public var sideButtonCount: Int { 3 }
     public var encoderCount: Int { 3 }
-    
+
     public var packetSize: Int { 1024 }
     public var bootLogoResolution: (width: Int, height: Int) { (320, 240) }
-    
+
     public var buttonImageResolution: Int {
-        switch self {
-        // 60 for akp03/akp03e/akp03r: measured on hardware (akp03-cli --diagnose-size) and the
-        // value the independent ajazz-sdk uses.
-        case .akp03, .akp03e, .akp03r: return 60
-        case .akp03rRev2: return 64
-        }
+        // The AKP03E (3002) is 60 px: measured on hardware (akp03-cli --diagnose-size), and the
+        // value the independent ajazz-sdk uses, although opendeck-akp03 lists 64 for it.
+        if self == .akp03e { return 60 }
+        return isProtocol3 ? 64 : 60
     }
-    
+
     public var requiresImageRotation: Bool {
-        switch self {
-        // Confirmed against physical hardware: the AKP03E's screen buffer is portrait-native,
-        // so button images need a 90° clockwise rotation to appear upright. akp03/akp03r are
-        // untested and keep the prior assumption until verified on real units.
-        case .akp03, .akp03r: return false
-        case .akp03e, .akp03rRev2: return true
-        }
+        // Confirmed on the AKP03E: its screen buffer is portrait-native, so key images are
+        // turned 90° clockwise. The rest follow opendeck-akp03 until someone checks.
+        if self == .akp03e { return true }
+        return isProtocol3
+    }
+
+    /// The models to match: the supported ones, plus the rest when untested devices are allowed.
+    public static func matchable(allowUntested: Bool) -> [DeviceModel] {
+        allCases.filter { allowUntested || $0.isLegacySupported }
     }
 }
 
@@ -91,7 +142,7 @@ public struct DeviceIdentifier: Sendable {
     public let vendorID: UInt16
     public let productID: UInt16
     
-    public static let knownDevices: [DeviceIdentifier] = DeviceModel.allCases.map { 
+    public static let knownDevices: [DeviceIdentifier] = DeviceModel.matchable(allowUntested: false).map { 
         DeviceIdentifier(vendorID: $0.vendorID, productID: $0.productID) 
     }
     

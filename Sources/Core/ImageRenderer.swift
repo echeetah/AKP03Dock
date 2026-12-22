@@ -7,6 +7,7 @@
 //     <symbol name="ImageRenderer.render">Render an `ImageSource` into JPEG data suitable for the specified device button</symbol>
 //     <symbol name="ImageRenderer.dithered">The same filter for an image that did not come through `render` (GIF frames)</symbol>
 //     <symbol name="ImageRenderer.drawWidget">public static func drawWidget(_ type: WidgetType, in rect: CGRect, size: Int) {</symbol>
+//     <symbol name="ImageRenderer.renderMode">a knob mode readout while switching modes</symbol>
 //     <symbol name="ImageRenderer.renderLevel">a transient level readout for a turning knob</symbol>
 //   </map>
 //   <invariant id="INV-RENDER-CELL-1" checks="REQ-RENDER-CELL-SIZE" accepts="EXP-RENDER-CELL-SIZE" proof="render.cell" logs="evidence"/>
@@ -732,6 +733,34 @@ public struct ImageRenderer {
                              fontSize: CGFloat(size) * Panel.readingFont, size: size)
             drawPanelBar(percentage: muted ? 0 : value, accent: accent, size: size)
         }
+        NSGraphicsContext.current?.flushGraphics()
+
+        guard var image = context.makeImage() else { return nil }
+        if rotate, let r = try? ImageEncoder.rotateImage90DegreesClockwise(image) { image = r }
+        return try? ImageEncoder.encodeToJPEG(image, quality: 0.9)
+    }
+
+    /// A knob's mode, shown while switching: "MODE" and "2/3" on top, the first letters of the
+    /// name in the dot-matrix face, the whole name below.
+    public static func renderMode(name: String, position: Int, of count: Int,
+                                  size: Int = defaultSize, rotate: Bool = false) -> Data? {
+        let rect = CGRect(x: 0, y: 0, width: size, height: size)
+        guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        defer { NSGraphicsContext.current = previous }
+        let nudge = centeringNudge(for: size)
+        context.translateBy(x: nudge, y: nudge)
+        theme.widgetBackground.nsColor.setFill()
+        rect.insetBy(dx: -nudge * 2, dy: -nudge * 2).fill()
+
+        let upper = name.uppercased()
+        drawPanelTop("MODE", "\(position)/\(count)", tagColor: theme.clockAccent.nsColor, size: size)
+        drawPanelReading(String(upper.filter { !$0.isWhitespace && $0 != "-" }.prefix(4)), color: theme.foreground.nsColor,
+                         fontSize: CGFloat(size) * Panel.readingFont * 0.8, size: size)
+        drawPanelFooter(upper, size: size)
         NSGraphicsContext.current?.flushGraphics()
 
         guard var image = context.makeImage() else { return nil }

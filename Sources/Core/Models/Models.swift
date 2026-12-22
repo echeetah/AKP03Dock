@@ -18,6 +18,7 @@
 //     <symbol name="Profile.copyWithNewIdentity">Returns a copy carrying a fresh identity</symbol>
 //     <symbol name="Page">A page within a profile contains button and encoder assignments</symbol>
 //     <symbol name="ButtonConfig">Configuration for a single button</symbol>
+//     <symbol name="KnobMode">one thing a knob does while turning; presets for the inspector</symbol>
 //     <symbol name="EncoderConfig">Configuration for a rotary encoder</symbol>
 //   </map>
 //   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
@@ -80,6 +81,8 @@ public enum Action: Codable, Sendable {
     /// shell command, and the macOS-native equivalent of a per-app plugin: muting Discord or
     /// controlling Zoom mostly already exist as published shortcuts.
     case runShortcut(name: String)
+    /// Type a snippet into the front app, as if typed (any characters, emoji included)
+    case typeText(text: String)
     /// OBS Studio WebSocket action
     case obs(OBSAction)
     /// Widget action (e.g. clicking widget toggles detail)
@@ -247,6 +250,9 @@ public enum MediaAction: String, Codable, Sendable {
     case volumeUp
     case volumeDown
     case mute
+    /// Built-in display brightness (the keyboard's brightness keys; external displays ignore it)
+    case brightnessUp
+    case brightnessDown
 }
 
 // MARK: - Image Source
@@ -366,14 +372,35 @@ public struct ButtonConfig: Codable, Sendable {
     /// Optional in the JSON: profiles written before this existed decode with `nil`.
     public var longPressAction: Action?
 
+    /// Optional action for two quick presses. Like a long press, binding it defers `action`:
+    /// a single press runs only after the double-tap window closes. Optional in the JSON.
+    public var doubleTapAction: Action?
+
+    /// Makes the key a two-state toggle: presses alternate `action` and this one, and while
+    /// the key is "on" (the last press ran this) it shows `toggleImageSource` if set.
+    /// State lives in memory, starts "off" and resets when the page changes.
+    public var toggleAction: Action?
+    public var toggleImageSource: ImageSource?
+
     public init(imageSource: ImageSource = .generated(color: .black, text: nil),
                 action: Action = .none,
                 title: String? = nil,
-                longPressAction: Action? = nil) {
+                longPressAction: Action? = nil,
+                doubleTapAction: Action? = nil,
+                toggleAction: Action? = nil,
+                toggleImageSource: ImageSource? = nil) {
         self.imageSource = imageSource
         self.action = action
         self.title = title
         self.longPressAction = longPressAction
+        self.doubleTapAction = doubleTapAction
+        self.toggleAction = toggleAction
+        self.toggleImageSource = toggleImageSource
+    }
+
+    /// A long press or a double tap is bound, so the single press must wait to be told apart.
+    public var defersPrimary: Bool {
+        !(longPressAction?.isNone ?? true) || !(doubleTapAction?.isNone ?? true)
     }
 }
 
@@ -386,11 +413,55 @@ public struct EncoderConfig: Codable, Sendable {
     /// Action when encoder is rotated counter-clockwise
     public var counterClockwiseAction: Action
     
+    /// Extra modes. When there are any, a press steps to the next mode instead of running
+    /// `pressAction`, and turning runs the current mode's actions. Mode 1 is always this
+    /// knob's own turn actions, called `name ?? "MAIN"`. Optional in the JSON.
+    public var modes: [KnobMode]?
+    public var name: String?
+
     public init(pressAction: Action = .none,
                 clockwiseAction: Action = .none,
-                counterClockwiseAction: Action = .none) {
+                counterClockwiseAction: Action = .none,
+                modes: [KnobMode]? = nil,
+                name: String? = nil) {
         self.pressAction = pressAction
         self.clockwiseAction = clockwiseAction
         self.counterClockwiseAction = counterClockwiseAction
+        self.modes = modes
+        self.name = name
     }
+
+    /// Every mode, the knob's own actions first.
+    public var allModes: [KnobMode] {
+        [KnobMode(name: name ?? "MAIN", clockwise: clockwiseAction, counterClockwise: counterClockwiseAction)]
+            + (modes ?? [])
+    }
+
+    public var hasModes: Bool { !(modes ?? []).isEmpty }
+}
+
+/// One thing a knob can do while turning: volume, scroll, zoom...
+public struct KnobMode: Codable, Sendable {
+    public var name: String
+    public var clockwise: Action
+    public var counterClockwise: Action
+
+    public init(name: String, clockwise: Action, counterClockwise: Action) {
+        self.name = name
+        self.clockwise = clockwise
+        self.counterClockwise = counterClockwise
+    }
+
+    /// Ready-made modes for the inspector.
+    public static let presets: [KnobMode] = [
+        KnobMode(name: "VOLUME", clockwise: .mediaControl(.volumeUp), counterClockwise: .mediaControl(.volumeDown)),
+        KnobMode(name: "SCROLL", clockwise: .mouse(.scroll(direction: .up, amount: 3)),
+                 counterClockwise: .mouse(.scroll(direction: .down, amount: 3))),
+        KnobMode(name: "H-SCROLL", clockwise: .mouse(.scroll(direction: .right, amount: 3)),
+                 counterClockwise: .mouse(.scroll(direction: .left, amount: 3))),
+        KnobMode(name: "ZOOM", clockwise: .hotkey(HotkeyAction(keyCode: 0x18, command: true)),
+                 counterClockwise: .hotkey(HotkeyAction(keyCode: 0x1B, command: true))),
+        KnobMode(name: "TRACK", clockwise: .mediaControl(.next), counterClockwise: .mediaControl(.previous)),
+        KnobMode(name: "BRIGHT", clockwise: .mediaControl(.brightnessUp), counterClockwise: .mediaControl(.brightnessDown)),
+    ]
 }

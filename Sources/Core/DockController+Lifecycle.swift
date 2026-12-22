@@ -47,7 +47,7 @@ extension DockController {
         let minutes = SettingsStore.shared.idleSleepMinutes
         guard minutes > 0, isConnected, !isSleeping else { return }
         guard Date().timeIntervalSince(lastInteraction) >= Double(minutes) * 60 else { return }
-        print("[DockController] Idle for \(minutes) min — sleeping the display")
+        Log.info("[DockController] Idle for \(minutes) min — sleeping the display")
         toggleSleep()
     }
 
