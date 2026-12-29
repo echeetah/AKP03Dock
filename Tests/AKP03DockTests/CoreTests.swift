@@ -1217,6 +1217,35 @@ extension AKP03DockTests {
         }
     }
 
+    func testBlockedBackupPreservesTheProfile() throws {
+        let (manager, dir) = scratchProfiles()
+        let p = Profile(name: "Keep me")
+        try manager.saveProfile(p)
+        let json = dir.appendingPathComponent("\(p.id.uuidString).json")
+        let original = try Data(contentsOf: json)
+        let target = dir.appendingPathComponent("Backups")
+        try FileManager.default.removeItem(at: target)
+        try Data("blocked".utf8).write(to: target)
+        XCTAssertThrowsError(try manager.deleteProfile(at: 0))
+        XCTAssertEqual(manager.activeProfile?.id, p.id)
+        XCTAssertEqual(try Data(contentsOf: json), original)
+        XCTAssertEqual(try Data(contentsOf: target), Data("blocked".utf8))
+    }
+
+    func testDeleteDoesNotClobberThePreviousSnapshot() throws {
+        let (manager, dir) = scratchProfiles()
+        var p = Profile(name: "First")
+        try manager.saveProfile(p)
+        p.name = "Last"
+        try manager.saveProfile(p)
+        let original = try Data(contentsOf: dir.appendingPathComponent("\(p.id.uuidString).json"))
+        try manager.deleteProfile(at: 0)
+        let versions = manager.backups(for: p.id)
+        XCTAssertEqual(try versions.map { try manager.loadBackup($0).name }, ["Last", "First"])
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(versions.first)), original)
+        XCTAssertTrue(versions.allSatisfy { ProfileManager.backupDate($0) != nil })
+    }
+
     /// Weak spot: deleting a profile was the one change that left no backup.
     func testDeletingAProfileKeepsABackup() throws {
         let (manager, _) = scratchProfiles()
@@ -1395,6 +1424,66 @@ extension AKP03DockTests {
 }
 
 extension AKP03DockTests {
+    /// A restore that cannot be written leaves the profile, the page and the history alone.
+    func testFailedRestoreKeepsPersistedVersion() throws {
+        let (manager, dir) = scratchProfiles()
+        let controller = DockController(profileManager: manager)
+        let original = Profile(name: "Current", pages: [Page(name:"A")])
+        try manager.saveProfile(original)
+        controller.profiles = manager.profiles
+        controller.activeProfile = original
+        controller.activePage = original.pages[0]
+        var restored = original
+        restored.name = "Older"
+        restored.pages = [Page(name:"B")]
+        let fm = FileManager.default
+        let saved = dir.appendingPathComponent(original.id.uuidString + ".json")
+        let bytes = try Data(contentsOf: saved)
+        try fm.removeItem(at: saved)
+        try fm.createDirectory(at: saved, withIntermediateDirectories: false)
+        try Data([0]).write(to: saved.appendingPathComponent("obstruction"))
+        XCTAssertFalse(controller.commitRestored(restored, recordUndo: true))
+        XCTAssertEqual(controller.activeProfile?.name, original.name)
+        XCTAssertEqual(controller.activePage?.name, "A")
+        XCTAssertEqual(manager.undoCount(for: original.id), 0)
+        try fm.removeItem(at: saved)
+        try bytes.write(to: saved)
+        XCTAssertEqual(try manager.loadBackup(saved).name, controller.activeProfile?.name)
+    }
+
+    func testP3ProfileSaveWithIconReferences() throws {
+        let (manager, _) = scratchProfiles()
+        var profile = Profile(name: "Initial", pages: (0..<20).map { index in
+            var page = Page(name: "Icons \(index)")
+            for button in 0..<6 {
+                page.buttons[button] = ButtonConfig(imageSource: .sfSymbol(name: "safari.fill"),
+                    title: "Button \(button)", toggleImageSource: .appIcon(bundleIdentifier: "com.apple.Safari"))
+            }
+            return page
+        })
+        try manager.saveProfile(profile)
+        var ms: [Double] = []
+        for number in 0..<25 {
+            profile.name = "Save \(number)"
+            let start = DispatchTime.now().uptimeNanoseconds
+            try manager.saveProfile(profile)
+            ms.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6)
+        }
+        XCTAssertEqual(manager.undoCount(for: profile.id), 25)
+        XCTAssertEqual(manager.backups(for: profile.id).count, 1)
+        let url = try XCTUnwrap(manager.backups(for: profile.id).first)
+        try FileManager.default.removeItem(at: url)
+        profile.name = "After removal"
+        try manager.saveProfile(profile)
+        let replacement = try XCTUnwrap(manager.backups(for: profile.id).first)
+        XCTAssertEqual(try manager.loadBackup(replacement).name, "Save 24")
+        Evidence.emit("profile.save-throttled", module: "Core.ProfileManager", inv: "INV-P3-AK03", req: "REQ-P3-AK03",
+                      exp: "EXP-P3-AK03", verdict: manager.undoCount(for: profile.id) == 26
+                        && manager.backups(for: profile.id).count == 1 ? .pass : .fail,
+                      human: "a burst of saves makes one backup, and a removed one is replaced")
+        print("AK03 profile save, 120 icon references, no HID, median ms:", ms.sorted()[12])
+    }
+
     /// ⌘Z reverts edits one at a time, ignores page flips, and a restored version can be undone.
     func testUndoAndVersionRestore() throws {
         let (manager, _) = scratchProfiles()
@@ -1560,6 +1649,115 @@ extension AKP03DockTests {
                                               "Page 1 · SW-02 (multi)", "Page 1 · ENC-02 right"])
         XCTAssertEqual(risks.map(\.detail), ["rm -rf ~/x", "Night", "say hi", "echo r"])
         XCTAssertTrue(Profile(name: "Safe").risks.isEmpty)
+    }
+
+    /// Every action a key or knob can hold is covered by `mapActions`. Mirror finds the fields,
+    /// so a new one that is not added there fails here instead of escaping the import warning.
+    func testEveryActionFieldIsWalked() {
+        let run = Action.shellCommand(command: "x")
+        var key = ButtonConfig(action: run, longPressAction: run, doubleTapAction: run, toggleAction: run)
+        var knob = EncoderConfig(pressAction: run, clockwiseAction: run, counterClockwiseAction: run,
+                                 modes: [KnobMode(name: "M", clockwise: run, counterClockwise: run)])
+        func fields(_ value: Any) -> Int {
+            Mirror(reflecting: value).children.filter { type(of: $0.value) == Action.self || type(of: $0.value) == Action?.self }.count
+        }
+        var seen = 0
+        key.mapActions { action, _ in seen += 1; return action }
+        XCTAssertEqual(seen, fields(key))
+        seen = 0
+        knob.mapActions { action, _ in seen += 1; return action }
+        XCTAssertEqual(seen, fields(knob) + fields(knob.modes![0]))
+
+        var page = Page(); page.buttons[0] = key; page.encoders[0] = knob
+        let risks = Profile(name: "P", pages: [page]).risks
+        XCTAssertEqual(risks.count, 9)
+        XCTAssertTrue(risks.contains { $0.location == "Page 1 · KEY-01 (double tap)" })
+        XCTAssertTrue(risks.contains { $0.location == "Page 1 · KEY-01 (toggle)" })
+        XCTAssertTrue(risks.contains { $0.location == "Page 1 · ENC-01 right (mode M)" })
+    }
+
+    func testPageLinksInDoubleTapToggleAndModesFollowADelete() {
+        let link = Action.switchPage(pageIndex: 2)
+        var pages = [Page(), Page()] // page 1 of three is already gone
+        pages[0].buttons[0] = ButtonConfig(action: link, longPressAction: link, doubleTapAction: link, toggleAction: link)
+        pages[0].encoders[0] = EncoderConfig(modes: [KnobMode(name: "M", clockwise: link, counterClockwise: .switchPage(pageIndex: 1))])
+        DockController.remapPageReferences(in: &pages, deleted: 1)
+        XCTAssertEqual(DockController.pageReferences(in: pages[0]), [1, 1, 1, 1, 1])
+        XCTAssertEqual(json(pages[0].encoders[0]?.modes?[0].counterClockwise), json(Action.none))
+    }
+
+    /// A controller on a saved three-page profile, and a way to make its file unwritable.
+    private func savedController() throws -> (DockController, ProfileManager, (Bool) -> Void) {
+        let (manager, dir) = scratchProfiles()
+        let controller = DockController(profileManager: manager)
+        let p = Profile(name: "P", pages: [Page(name: "A"), Page(name: "B"), Page(name: "C")])
+        try manager.saveProfile(p)
+        controller.profiles = manager.profiles
+        controller.activeProfile = p
+        controller.activePage = p.pages[0]
+        return (controller, manager, { blocked in
+            try? FileManager.default.setAttributes([.posixPermissions: blocked ? 0o555 : 0o755], ofItemAtPath: dir.path)
+        })
+    }
+
+    func testPageTurnsWhenTheDiskRefuses() throws {
+        let (controller, _, block) = try savedController()
+        block(true); defer { block(false) }
+        XCTAssertTrue(controller.switchPage(to: 1))
+        XCTAssertEqual(controller.activePage?.name, "B")
+        controller.openFolder(pageIndex: 2)
+        XCTAssertEqual(controller.activePage?.name, "C")
+        controller.closeFolder()
+        XCTAssertEqual(controller.activePage?.name, "B")
+        XCTAssertEqual(controller.folderDepth, 0)
+    }
+
+    func testFailedUndoKeepsItsStep() throws {
+        let (controller, manager, block) = try savedController()
+        let id = try XCTUnwrap(controller.activeProfile?.id)
+        XCTAssertTrue(controller.updateButtonConfig(at: 0, config: ButtonConfig(title: "X")))
+        block(true)
+        XCTAssertFalse(controller.undo())
+        let kept = manager.undoCount(for: id) == 1 && controller.activePage?.buttons[0]?.title == "X"
+        XCTAssertTrue(kept)
+        Evidence.emit("profile.persist-first", module: "Core.DockController.Profiles", inv: "INV-P2-AK02", req: "REQ-P2-AK02",
+                      exp: "EXP-P2-AK02", verdict: kept ? .pass : .fail,
+                      human: "an undo that could not be written keeps the profile and its step")
+        block(false)
+        XCTAssertTrue(controller.undo())
+        XCTAssertNil(controller.activePage?.buttons[0])
+    }
+
+    func testFailedEditRollsBackAndReloadsTheInspector() throws {
+        let (controller, manager, block) = try savedController()
+        let id = try XCTUnwrap(controller.activeProfile?.id)
+        block(true)
+        let before = controller.inspectorRevision
+        XCTAssertFalse(controller.updateButtonConfig(at: 0, config: ButtonConfig(title: "X")))
+        XCTAssertFalse(controller.updateEncoderConfig(at: 0, config: EncoderConfig(name: "X")))
+        block(false)
+        let ok = controller.activePage?.buttons[0] == nil && controller.activePage?.encoders[0] == nil
+            && controller.inspectorRevision == before + 2 && manager.undoCount(for: id) == 0
+        XCTAssertTrue(ok)
+        Evidence.emit("profile.edit-rolled-back", module: "Core.DockController.Profiles", inv: "INV-R2-D03-35F7EA5",
+                      req: "REQ-R2-D03", exp: "EXP-R2-D03", verdict: ok ? .pass : .fail,
+                      human: "a failed edit is rolled back and the inspector told to reload")
+    }
+
+    func testInspectorReloadsAfterOutsideChanges() throws {
+        let (controller, _, _) = try savedController()
+        func reloads(_ what: String, _ expected: Bool = true, _ body: () -> Void) {
+            let before = controller.inspectorRevision
+            body()
+            XCTAssertEqual(controller.inspectorRevision != before, expected, what)
+        }
+        reloads("typing in the inspector keeps it", false) { controller.updateButtonConfig(at: 0, config: ButtonConfig(title: "X")) }
+        controller.copyButton(at: 0)
+        reloads("paste") { controller.pasteButton(to: 1) }
+        reloads("drop") { _ = controller.setKeyImage(at: 1, fileURL: URL(fileURLWithPath: "/tmp/a.png")) }
+        reloads("swap") { _ = controller.moveKey(0, to: 2) }
+        reloads("undo") { controller.undo() }
+        reloads("page delete") { controller.deletePage(at: 0) }
     }
 
     func testLogKeepsOnlyTheLastLines() {

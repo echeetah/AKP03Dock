@@ -16,11 +16,14 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `DockController+Profiles.swift` `Core.DockController.Profiles` [DOM-PROFILES LAY-ENGINE] — Profiles and pages from the controller side: auto-switching by frontmost app, pages and folders, key edits and moves, undo and versions, page-link remapping, import/export.
   - INV-PROF-AUTOSWITCH-1 → REQ-PROF-AUTOSWITCH / EXP-PROF-AUTOSWITCH (proof `profile.autoswitch`): The profile on the deck belongs to the frontmost app or to no app: an app profile is switched to when its app comes forw
   - INV-PROF-PAGE-REFS-1 → REQ-PROF-PAGE-REFS / EXP-PROF-PAGE-REFS (proof `page.references-remapped`): Deleting a page keeps every page link in actions (switch page, open folder, inside multi-actions and long presses) point
+  - INV-P2-AK02 → REQ-P2-AK02 / EXP-P2-AK02 (proof `profile.persist-first`): An edit, an undo or a restore changes the active profile and the history only after it is written. A failed undo keeps i
+  - INV-R2-D03-35F7EA5 → REQ-R2-D03 / EXP-R2-D03 (proof `profile.edit-rolled-back`): The inspector shows the profile as saved: it reloads after a failed save and after a change made outside it (undo, paste
 - `DockController+Rendering.swift` `Core.DockController.Rendering` [DOM-RENDER LAY-ENGINE] — Everything drawn on the deck and in previews: render plans, page renders, press animation, knob level readouts, status dots, device re-initialisation.
   - INV-ACT-KNOB-LEVEL-1 → REQ-ACT-KNOB-LEVEL / EXP-ACT-KNOB-LEVEL (proof `knob.level`): A knob that changes the system volume shows the resulting level on the display key nearest it for 1.5 s after the last t
   - INV-LIFE-RESTORE-1 → REQ-LIFE-RESTORE / EXP-LIFE-RESTORE (proof `device.restored`): On connect and on wake the deck is initialised, cleared of boot-logo remnants, set to the stored brightness and repainte
 - `DockController.swift` `Core.DockController` [DOM-LIFECYCLE LAY-ENGINE] — Central controller: device lifecycle, active profile and page, input handling with long press, rendering to the device, idle sleep, auto-switching by frontmost app.
   - INV-LIFE-SLEEP-1 → REQ-LIFE-SLEEP / EXP-LIFE-SLEEP (proof `device.slept`): System or display sleep blanks the deck and stops live updates.
+  - INV-R2-D03-E0BDFCF → REQ-R2-D03 / EXP-R2-D03 (proof `profile.edit-rolled-back`): The inspector shows the profile as saved: it reloads after a failed save and after a change made outside it (undo, paste
 - `ImageRenderer.swift` `Core.ImageRenderer` [DOM-RENDER LAY-ENGINE] — Renders a key's image source (symbol, app icon, file, GIF, colour, widget) into the device's JPEG, with dither, badge, status dot and press animation.
   - INV-RENDER-CELL-1 → REQ-RENDER-CELL-SIZE / EXP-RENDER-CELL-SIZE (proof `render.cell`): Every key image is rendered at the connected model's cell size (60 for AKP03/E/R), rotated when the model needs it.
   - INV-RENDER-DITHER-1 → REQ-RENDER-DITHER / EXP-RENDER-DITHER (proof `render.dither`): Icons are reduced to the theme palette (ink, backdrop, accent) by the chosen ordered dither; 'Original' leaves them as t
@@ -33,8 +36,9 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `ProfileManager.swift` `Core.ProfileManager` [DOM-PROFILES LAY-IO] — Loads, saves, backs up, imports, exports and deletes profiles on disk.
   - INV-PROF-CORRUPT-SKIP-1 → REQ-PROF-CORRUPT-SKIP / EXP-PROF-CORRUPT-SKIP (proof `profile.corrupt-skipped`): One unreadable profile file is skipped; the others still load.
   - INV-PROF-LOAD-VALID-1 → REQ-PROF-LOAD-VALID / EXP-PROF-LOAD-VALID (proof `profile.normalised`): A loaded profile always has at least one page and a current page that exists; a broken file is repaired on load instead 
-  - INV-PROF-BACKUP-1 → REQ-PROF-BACKUP / EXP-PROF-BACKUP (proof `profile.backup`): The previous version of a profile is copied to Backups before it is overwritten or deleted.
+  - INV-PROF-BACKUP-1 → REQ-PROF-BACKUP / EXP-PROF-BACKUP (proof `profile.backup`): AK01. A delete requires its own verified copy in Backups. Failure preserves the original and selection. Automatic save s
   - INV-PROF-IMPORT-1 → REQ-PROF-IMPORT-IDENTITY / EXP-PROF-IMPORT-IDENTITY (proof `profile.import-identity`): An imported profile gets a new identity and a distinct name, so it can never overwrite the original or another import.
+  - INV-P3-AK03 → REQ-P3-AK03 / EXP-P3-AK03 (proof `profile.save-throttled`): A burst of saves makes one backup a minute; a deleted backup is replaced by the next save.
 - `ProfileRisks.swift` `Core.ProfileRisks` [DOM-PROFILES LAY-MODEL] — Finds the keys in a profile that run code (shell commands, Shortcuts), so an import can warn first.
 - `SettingsStore.swift` `Core.SettingsStore` [DOM-PROFILES LAY-IO] — App-wide settings in UserDefaults (brightness, theme, dither, idle sleep, OBS host/port) and the OBS password via the Keychain.
   - INV-SETTINGS-BRIGHTNESS-1 → REQ-SETTINGS-BRIGHTNESS / EXP-SETTINGS-BRIGHTNESS (proof `settings.brightness`): Brightness is stored clamped to 0…100 and reads back unchanged, including 0.

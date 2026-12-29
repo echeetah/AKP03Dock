@@ -1,9 +1,10 @@
-// <module id="App.ProfileTabsView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.ProfileTabsView" version="1.2.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>Profile tabs above the mockup with the add and profile-action panels.</purpose>
 //   <map>
 //     <symbol name="ProfileTabsView">Profiles as tabs sitting directly on top of the device mockup</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — version history in the profile panel]</changes>
+//   <invariant id="INV-R2-D03-9215659" checks="REQ-R2-D03" accepts="EXP-R2-D03" proof="profile.edit-rolled-back" logs="evidence" />
+//   <changes>[v1.2.0 — R2-D03] [v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — version history in the profile panel]</changes>
 // </module>
 
 import SwiftUI
@@ -223,7 +224,8 @@ struct ProfileTabsView: View {
                     Button("Create") {
                         let name = newProfileName.trimmingCharacters(in: .whitespaces)
                         guard !name.isEmpty else { return }
-                        controller.createProfile(name: name, appBundleID: newProfileApp.isEmpty ? nil : newProfileApp)
+                        let app = newProfileApp.isEmpty ? nil : newProfileApp
+                        guard controller.createProfile(name: name, appBundleID: app) else { return }
                         showingNewProfileSheet = false
                     }
                     .buttonStyle(.industrialPrimary)

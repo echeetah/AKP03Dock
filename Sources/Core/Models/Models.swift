@@ -1,4 +1,4 @@
-// <module id="Core.Models" version="1.0.0" domain="DOM-PROFILES" layer="LAY-MODEL">
+// <module id="Core.Models" version="1.1.0" domain="DOM-PROFILES" layer="LAY-MODEL">
 //   <purpose>Profile, page, button, encoder and action types and their JSON form.</purpose>
 //   <context>Optional fields (long press) keep older profile files decoding.</context>
 //   <map>
@@ -21,7 +21,7 @@
 //     <symbol name="KnobMode">one thing a knob does while turning; presets for the inspector</symbol>
 //     <symbol name="EncoderConfig">Configuration for a rotary encoder</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — mapActions: one walk over every action of a key or knob]</changes>
 // </module>
 
 import Foundation
@@ -404,6 +404,17 @@ public struct ButtonConfig: Codable, Sendable {
     }
 }
 
+extension ButtonConfig {
+    /// Passes every action of the key through `transform`, with where it sits. The import
+    /// warning and page-link remapping both use this: a new action field goes here, once.
+    mutating func mapActions(_ transform: (Action, String) -> Action) {
+        action = transform(action, "")
+        longPressAction = longPressAction.map { transform($0, " (long press)") }
+        doubleTapAction = doubleTapAction.map { transform($0, " (double tap)") }
+        toggleAction = toggleAction.map { transform($0, " (toggle)") }
+    }
+}
+
 /// Configuration for a rotary encoder.
 public struct EncoderConfig: Codable, Sendable {
     /// Action when encoder is pressed
@@ -438,6 +449,20 @@ public struct EncoderConfig: Codable, Sendable {
     }
 
     public var hasModes: Bool { !(modes ?? []).isEmpty }
+}
+
+extension EncoderConfig {
+    /// Every action of the knob, extra modes included. See `ButtonConfig.mapActions`.
+    mutating func mapActions(_ transform: (Action, String) -> Action) {
+        pressAction = transform(pressAction, " press")
+        clockwiseAction = transform(clockwiseAction, " right")
+        counterClockwiseAction = transform(counterClockwiseAction, " left")
+        modes = modes?.map { mode in
+            KnobMode(name: mode.name,
+                     clockwise: transform(mode.clockwise, " right (mode \(mode.name))"),
+                     counterClockwise: transform(mode.counterClockwise, " left (mode \(mode.name))"))
+        }
+    }
 }
 
 /// One thing a knob can do while turning: volume, scroll, zoom...

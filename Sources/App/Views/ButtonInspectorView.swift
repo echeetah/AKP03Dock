@@ -1,4 +1,4 @@
-// <module id="App.ButtonInspectorView" version="1.0.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.ButtonInspectorView" version="1.1.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>Inspector for a key or side button: display mode, widget, action, long press.</purpose>
 //   <context>Recreated per control and page (view identity), so state never leaks between keys.</context>
 //   <map>
@@ -8,7 +8,8 @@
 //     <symbol name="LongPressActionEditor">The parameter fields for one sub-action, without the reorder/delete chrome that</symbol>
 //     <symbol name="MultiActionStepRow">A single row within `MultiActionEditor`, editing one sub-action</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
+//   <invariant id="INV-R2-D03-F58F6B9" checks="REQ-R2-D03" accepts="EXP-R2-D03" proof="profile.edit-rolled-back" logs="evidence" />
+//   <changes>[v1.1.0 — R2-D03] [v1.0.0 — GRACE 7 port 2026-12-15: header added]</changes>
 // </module>
 
 import SwiftUI
@@ -874,6 +875,8 @@ public struct ButtonInspectorView: View {
     }
 
     private func clearButton() {
+        let config = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: .none, title: nil)
+        guard controller.updateButtonConfig(at: buttonIndex, config: config) else { return }
         title = ""
         iconType = .colorText
         solidColor = .black
@@ -881,8 +884,6 @@ public struct ButtonInspectorView: View {
         longPressStep = MultiActionStep()
         doubleTapStep = MultiActionStep()
         toggleStep = MultiActionStep()
-        let config = ButtonConfig(imageSource: .generated(color: .black, text: nil), action: .none, title: nil)
-        controller.updateButtonConfig(at: buttonIndex, config: config)
         // Then blank the key with the protocol's own clear command rather than leaving a
         // black image sitting in the firmware's slot for it.
         if !isSideButton {

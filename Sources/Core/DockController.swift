@@ -1,13 +1,15 @@
-// <module id="Core.DockController" version="1.5.0" domain="DOM-LIFECYCLE" layer="LAY-ENGINE">
+// <module id="Core.DockController" version="1.6.0" domain="DOM-LIFECYCLE" layer="LAY-ENGINE">
 //   <purpose>Central controller: device lifecycle, active profile and page, input handling with long press, rendering to the device, idle sleep, auto-switching by frontmost app.</purpose>
 //   <context>@Published state is main-thread only; render work snapshots it before hopping to renderQueue. A long press defers the primary action to release.</context>
 //   <map>
 //     <symbol name="DockController">Central controller coordinating HID hardware, active profiles, actions, widgets, OBS, and animations</symbol>
 //     <symbol name="DockController.setAllowUntestedDevices">turns untested N3-family models on or off and restarts the driver</symbol>
 //     <symbol name="DockController.start">Initialize and start the Dock controller. Safe to call more than once — subsequent</symbol>
+//     <symbol name="DockController.inspectorRevision">Rebuilds the inspector after a failed save or a change made outside it</symbol>
 //   </map>
 //   <invariant id="INV-LIFE-SLEEP-1" checks="REQ-LIFE-SLEEP" accepts="EXP-LIFE-SLEEP" proof="device.slept" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — key.trigger evidence for long press] [v1.2.0 — the release of a waking press is swallowed; sleep evidence] [v1.3.0 — one restore per wake] [v1.4.0 — moveKey, undo, knob volume readout] [v1.5.0 — split into +Input, +Rendering, +Profiles, +Lifecycle]</changes>
+//   <invariant id="INV-R2-D03-E0BDFCF" checks="REQ-R2-D03" accepts="EXP-R2-D03" proof="profile.edit-rolled-back" logs="evidence" />
+//   <changes>[v1.6.0 — R2-D03] [v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — key.trigger evidence for long press] [v1.2.0 — the release of a waking press is swallowed; sleep evidence] [v1.3.0 — one restore per wake] [v1.4.0 — moveKey, undo, knob volume readout] [v1.5.0 — split into +Input, +Rendering, +Profiles, +Lifecycle]</changes>
 // </module>
 
 import Foundation
@@ -40,6 +42,8 @@ public class DockController: ObservableObject {
     /// switch. The configurator's key previews watch it, since they have no other way to know
     /// their rendered output went stale.
     @Published public var previewRevision: Int = 0
+    /// Rebuilds the inspector from the model after a failed save or a change made outside it.
+    @Published public internal(set) var inspectorRevision: Int = 0
 
     /// Button config held for pasting onto another key. Lives on the controller rather than
     /// in a view so it survives selecting a different button — which is the entire point, the

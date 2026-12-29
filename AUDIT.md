@@ -270,3 +270,17 @@ About 45 000 records across four runs, none failing.
   multi-action run one after the other; a failing command is reported.
 - Knob modes: all four steps, readable on the key, and turning follows the mode.
 - Allow Untested Models: three driver restarts, the deck back at once and a key press working after each.
+
+## 10. Second audit and review (2026-12-29, after 0.3.1)
+
+**Fixed**
+- **The import warning missed commands** on a double tap, a toggle and in knob modes (0.3.0 and 0.3.1): such a
+  profile was imported without a warning. The warning and page-link remapping now share one walk over every
+  action, and a test fails if a new action field is left out of it.
+- Page links in a double tap, a toggle or a knob mode pointed at the wrong page after a page was deleted.
+- An edit, undo or restore that cannot be written no longer shows as done; a profile is deleted only after a
+  verified backup. Turning pages keeps working when the disk refuses the save.
+- The inspector reloads after undo, paste, an image drop, a swap and a page delete. It kept the old values and
+  the next edit saved them back.
+
+**Not covered:** the SwiftUI reload itself has no test, only the signal that triggers it.

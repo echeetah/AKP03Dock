@@ -48,7 +48,7 @@
     <evidence kind="log" event="profile.normalised" min_records="2" relation="verdict pass"/>
   </expectation>
   <expectation id="EXP-PROF-BACKUP" req="REQ-PROF-BACKUP" kind="proved">
-    <statement>Each overwrite or delete leaves a byte-identical copy in Backups.</statement>
+    <statement>AK01. An unavailable Backups directory prevents deletion. An edit followed immediately by deletion leaves two distinct, readable versions, with the latest matching the deleted JSON.</statement>
     <evidence kind="log" event="profile.backup" min_records="2" relation="verdict pass"/>
   </expectation>
   <expectation id="EXP-PROF-IMPORT-IDENTITY" req="REQ-PROF-IMPORT-IDENTITY" kind="proved">
@@ -127,5 +127,17 @@
   <expectation id="EXP-ACT-KNOB-LEVEL" req="REQ-ACT-KNOB-LEVEL" kind="manual">
     <statement>testKnobLevelReadout covers the key mapping and the readout image; on hardware each turn of a volume knob leaves a knob.level record.</statement>
     <evidence kind="log" event="knob.level" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-P2-AK02" req="REQ-P2-AK02" kind="proved">
+    <statement>testFailedRestoreKeepsPersistedVersion and testFailedUndoKeepsItsStep: with the file blocked, profile, page and undo step stay; testPageTurnsWhenTheDiskRefuses: pages and folders still open.</statement>
+    <evidence kind="log" event="profile.persist-first" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-P3-AK03" req="REQ-P3-AK03" kind="proved">
+    <statement>testP3ProfileSaveWithIconReferences: 25 quick saves leave 25 undo steps and one backup; removing that backup makes the next save write a new one.</statement>
+    <evidence kind="log" event="profile.save-throttled" min_records="1" relation="verdict pass"/>
+  </expectation>
+  <expectation id="EXP-R2-D03" req="REQ-R2-D03" kind="proved">
+    <statement>testFailedEditRollsBackAndReloadsTheInspector and testInspectorReloadsAfterOutsideChanges cover the model and the reload signal; the SwiftUI view itself has no test.</statement>
+    <evidence kind="log" event="profile.edit-rolled-back" min_records="1" relation="verdict pass"/>
   </expectation>
 </expectations>

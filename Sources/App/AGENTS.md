@@ -8,6 +8,7 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `MenuBarIcon.swift` `App.MenuBarIcon` [DOM-UI LAY-UI] — Template image for the menu bar: the deck face in outline.
 - `MockupSnapshot.swift` `App.MockupSnapshot` [DOM-TOOLING LAY-UI] — Diagnostics: render the mockup, the window or a sheet to PNG without a device (--render-mockup, --render-window).
 - `Views/ButtonInspectorView.swift` `App.ButtonInspectorView` [DOM-UI LAY-UI] — Inspector for a key or side button: display mode, widget, action, long press.
+  - INV-R2-D03-F58F6B9 → REQ-R2-D03 / EXP-R2-D03 (proof `profile.edit-rolled-back`): The inspector shows the profile as saved: it reloads after a failed save and after a change made outside it (undo, paste
 - `Views/DeckPreviewView.swift` `App.DeckPreviewView` [DOM-UI LAY-UI] — The clickable mockup of the deck and the page strip; keys can be dragged onto each other or onto a page number to swap.
 - `Views/EncoderInspectorView.swift` `App.EncoderInspectorView` [DOM-UI LAY-UI] — Inspector for a knob: rotate left/right and press actions.
 - `Views/HotkeyEditorView.swift` `App.HotkeyEditorView` [DOM-UI LAY-UI] — Shared editor for a hotkey: record it by pressing it, or set modifiers and key code by hand.
@@ -17,6 +18,8 @@ expectations: `grace7/expectations.xml`, rules: `docs/GRACE7.md`. Search by code
 - `Views/MouseActionEditorView.swift` `App.MouseActionEditorView` [DOM-UI LAY-UI] — Shared editor for a mouse action: scroll or click.
 - `Views/OBSConfigView.swift` `App.OBSConfigView` [DOM-UI LAY-UI] — OBS connection sheet.
 - `Views/ProfileTabsView.swift` `App.ProfileTabsView` [DOM-UI LAY-UI] — Profile tabs above the mockup with the add and profile-action panels.
+  - INV-R2-D03-9215659 → REQ-R2-D03 / EXP-R2-D03 (proof `profile.edit-rolled-back`): The inspector shows the profile as saved: it reloads after a failed save and after a change made outside it (undo, paste
 - `Views/SettingsView.swift` `App.SettingsView` [DOM-UI LAY-UI] — The configurator window: header with device flags, mockup with tabs, inspector.
+  - INV-R2-D03-C4FE636 → REQ-R2-D03 / EXP-R2-D03 (proof `profile.edit-rolled-back`): The inspector shows the profile as saved: it reloads after a failed save and after a change made outside it (undo, paste
 - `Views/SetupView.swift` `App.SetupView` [DOM-UI LAY-UI] — App preferences: idle sleep, appearance, icon dither, launch at login, boot logo.
 - `Views/SymbolBrowserView.swift` `App.SymbolBrowserView` [DOM-UI LAY-UI] — Searchable curated grid of SF Symbols.

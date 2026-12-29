@@ -1,10 +1,11 @@
-// <module id="App.SettingsView" version="1.2.0" domain="DOM-UI" layer="LAY-UI">
+// <module id="App.SettingsView" version="1.3.0" domain="DOM-UI" layer="LAY-UI">
 //   <purpose>The configurator window: header with device flags, mockup with tabs, inspector.</purpose>
 //   <context>The inspector's identity includes the active profile and page so it reloads after switches and after profiles load.</context>
 //   <map>
 //     <symbol name="SettingsView">public struct SettingsView: View {</symbol>
 //   </map>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — identity logic moved to Core.ViewIdentity] [v1.2.0 — UNDO key, ⌘Z]</changes>
+//   <invariant id="INV-R2-D03-C4FE636" checks="REQ-R2-D03" accepts="EXP-R2-D03" proof="profile.edit-rolled-back" logs="evidence" />
+//   <changes>[v1.3.0 — R2-D03] [v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — identity logic moved to Core.ViewIdentity] [v1.2.0 — UNDO key, ⌘Z]</changes>
 // </module>
 
 import SwiftUI
@@ -105,6 +106,7 @@ public struct SettingsView: View {
 
                 RackBay {
                     inspector
+                        .id(controller.inspectorRevision)
                 }
                 .frame(minWidth: 320, idealWidth: 380, maxWidth: 460)
             }

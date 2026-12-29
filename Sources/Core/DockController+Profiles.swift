@@ -1,4 +1,4 @@
-// <module id="Core.DockController.Profiles" version="1.0.0" domain="DOM-PROFILES" layer="LAY-ENGINE">
+// <module id="Core.DockController.Profiles" version="1.4.0" domain="DOM-PROFILES" layer="LAY-ENGINE">
 //   <purpose>Profiles and pages from the controller side: auto-switching by frontmost app, pages and folders, key edits and moves, undo and versions, page-link remapping, import/export.</purpose>
 //   <context>Every edit saves through ProfileManager (backups, undo stack) and repaints. Split out of DockController.swift (an extension; stored state stays in the class).</context>
 //   <map>
@@ -27,10 +27,13 @@
 //     <symbol name="DockController.risksOfProfile">Shell commands and Shortcuts in a profile file, read without importing</symbol>
 //     <symbol name="DockController.importProfile">Imports a profile from `url` and switches to it</symbol>
 //     <symbol name="DockController.deleteProfile">public func deleteProfile(at index: Int) {</symbol>
+//     <symbol name="DockController.commitEdit">Publish a revision only after persistence succeeds.</symbol>
 //   </map>
 //   <invariant id="INV-PROF-AUTOSWITCH-1" checks="REQ-PROF-AUTOSWITCH" accepts="EXP-PROF-AUTOSWITCH" proof="profile.autoswitch" logs="evidence"/>
 //   <invariant id="INV-PROF-PAGE-REFS-1" checks="REQ-PROF-PAGE-REFS" accepts="EXP-PROF-PAGE-REFS" proof="page.references-remapped" logs="evidence"/>
-//   <changes>[v1.0.0 — split from DockController 2026-12-15]</changes>
+//   <invariant id="INV-P2-AK02" checks="REQ-P2-AK02" accepts="EXP-P2-AK02" proof="profile.persist-first" logs="evidence"/>
+//   <invariant id="INV-R2-D03-35F7EA5" checks="REQ-R2-D03" accepts="EXP-R2-D03" proof="profile.edit-rolled-back" logs="evidence" />
+//   <changes>[v1.4.0 — a page turn survives a failed save; page links in double tap, toggle and knob modes follow a page delete; the inspector reloads after undo, paste, drop, swap and page delete] [v1.3.0 — R2-D03] [v1.0.0 — split from DockController 2026-12-15] [v1.1.0 — AK01 preserve the selection if deletion fails] [v1.2.0 — AK02 persist before advancing selection or history]</changes>
 // </module>
 
 import Foundation
@@ -105,9 +108,11 @@ extension DockController {
     }
 
     /// Pastes the copied configuration onto a button.
-    public func pasteButton(to index: Int) {
-        guard let config = copiedButtonConfig else { return }
-        updateButtonConfig(at: index, config: config)
+    @discardableResult
+    public func pasteButton(to index: Int) -> Bool {
+        guard let config = copiedButtonConfig, updateButtonConfig(at: index, config: config) else { return false }
+        reloadInspector()
+        return true
     }
 
     // MARK: - Folder Navigation
@@ -119,11 +124,10 @@ extension DockController {
         guard let profile = activeProfile, profile.pages.indices.contains(pageIndex) else { return }
         // Re-entering the page you are already on would push a self-referential entry that
         // "back" could never meaningfully unwind.
-        guard pageIndex != profile.currentPageIndex else { return }
+        guard pageIndex != profile.currentPageIndex, switchPage(to: pageIndex) else { return }
 
         folderStack.append(profile.currentPageIndex)
         folderDepth = folderStack.count
-        switchPage(to: pageIndex)
     }
 
     /// Returns to whichever page opened the current folder.
@@ -132,9 +136,9 @@ extension DockController {
     /// placed on a page that wasn't entered as a folder, and going somewhere sensible beats
     /// doing nothing on a key the user clearly expects to navigate.
     public func closeFolder() {
-        let target = folderStack.popLast() ?? 0
+        guard switchPage(to: folderStack.last ?? 0) else { return }
+        _ = folderStack.popLast()
         folderDepth = folderStack.count
-        switchPage(to: target)
     }
 
     /// Clears folder navigation state. Called when the page context changes out from under
@@ -163,44 +167,54 @@ extension DockController {
         renderCurrentPage()
     }
 
-    public func switchPage(to index: Int) {
-        guard var profile = activeProfile, index >= 0, index < profile.pages.count else { return }
+    /// Which page is showing is navigation, not an edit: when the disk refuses the save (full,
+    /// read-only), the error is reported and the deck still turns the page.
+    @discardableResult
+    public func switchPage(to index: Int) -> Bool {
+        guard var profile = activeProfile, profile.pages.indices.contains(index) else { return false }
         profile.currentPageIndex = index
-        do {
-            try profileManager.saveProfile(profile)
-        } catch {
-            reportError(error, context: "Failed to save profile")
-        }
-
-        self.activeProfile = profile
-        self.activePage = profile.pages[index]
-        if let pIndex = self.profiles.firstIndex(where: { $0.id == profile.id }) {
-            self.profiles[pIndex] = profile
-        }
-
+        if !commitEdit(profile) { publish(profile) }
         renderCurrentPage()
+        return true
     }
 
     // MARK: - Configuration Updates
 
-    public func updateButtonConfig(at index: Int, config: ButtonConfig) {
-        guard var profile = activeProfile, var page = activePage else { return }
-        page.buttons[index] = config
-        profile.pages[profile.currentPageIndex] = page
-
+    /// Keep the controller, page preview and subsequent edits on the last persisted version.
+    private func commitEdit(_ profile: Profile, context: String = "Failed to save profile",
+                            resetInspectorOnFailure: Bool = false) -> Bool {
         do {
             try profileManager.saveProfile(profile)
         } catch {
-            reportError(error, context: "Failed to save profile")
+            if resetInspectorOnFailure { reloadInspector() }
+            reportError(error, context: context)
+            return false
         }
+        publish(profile)
+        return true
+    }
 
-        self.activeProfile = profile
-        self.activePage = page
-        if let pIndex = self.profiles.firstIndex(where: { $0.id == profile.id }) {
-            self.profiles[pIndex] = profile
+    private func publish(_ profile: Profile) {
+        activeProfile = profile
+        activePage = profile.pages[profile.currentPageIndex]
+        if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            profiles[index] = profile
         }
+    }
 
+    /// Rebuilds the open inspector after its key changed from outside it. The inspector keeps
+    /// its own copy of the fields and saves all of them, so a stale one would write the old
+    /// values back on the next edit.
+    private func reloadInspector() { inspectorRevision &+= 1 }
+
+    @discardableResult
+    public func updateButtonConfig(at index: Int, config: ButtonConfig) -> Bool {
+        guard var profile = activeProfile, var page = activePage else { return false }
+        page.buttons[index] = config
+        profile.pages[profile.currentPageIndex] = page
+        guard commitEdit(profile, resetInspectorOnFailure: true) else { return false }
         renderButton(at: index)
+        return true
     }
 
     /// Puts the image at `url` on display key `index`, keeping its action and title. A GIF
@@ -212,7 +226,8 @@ extension DockController {
         guard ["png", "jpg", "jpeg", "gif", "heic", "tiff", "bmp", "webp"].contains(ext) else { return false }
         var config = page.buttons[index] ?? ButtonConfig()
         config.imageSource = ext == "gif" ? .animatedGIF(path: url.path) : .file(path: url.path)
-        updateButtonConfig(at: index, config: config)
+        guard updateButtonConfig(at: index, config: config) else { return false }
+        reloadInspector()
         return true
     }
 
@@ -225,14 +240,8 @@ extension DockController {
         let to = KeyArrangement.KeySlot(page: targetPage ?? profile.currentPageIndex, key: target)
         guard KeyArrangement.swap(from, to, in: &profile.pages) else { return false }
         profile.modifiedAt = Date()
-        do {
-            try profileManager.saveProfile(profile)
-        } catch {
-            reportError(error, context: "Failed to move key")
-        }
-        activeProfile = profile
-        activePage = profile.pages[profile.currentPageIndex]
-        if let pIndex = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[pIndex] = profile }
+        guard commitEdit(profile, context: "Failed to move key") else { return false }
+        reloadInspector()
         renderCurrentPage()
         return true
     }
@@ -242,9 +251,11 @@ extension DockController {
     /// Reverts the active profile's last edit. The current page stays where it is.
     @discardableResult
     public func undo() -> Bool {
-        guard let current = activeProfile, var previous = profileManager.popUndo(for: current.id) else { return false }
+        guard let current = activeProfile, var previous = profileManager.undoStack.last(where: { $0.id == current.id }) else { return false }
         previous.currentPageIndex = min(current.currentPageIndex, previous.pages.count - 1)
-        commitRestored(previous, recordUndo: false)
+        guard commitRestored(previous, recordUndo: false) else { return false }
+        _ = profileManager.popUndo(for: current.id)
+        refreshUndoCount()
         return true
     }
 
@@ -270,38 +281,32 @@ extension DockController {
         undoCount = activeProfile.map { profileManager.undoCount(for: $0.id) } ?? 0
     }
 
-    func commitRestored(_ profile: Profile, recordUndo: Bool) {
+    @discardableResult
+    func commitRestored(_ profile: Profile, recordUndo: Bool) -> Bool {
         var p = profile
         p.modifiedAt = Date()
         do {
             try profileManager.saveProfile(p, recordUndo: recordUndo)
         } catch {
             reportError(error, context: "Failed to restore profile")
+            return false
         }
         resetFolderStack()
         activeProfile = p
         activePage = p.pages[p.currentPageIndex]
         if let i = profiles.firstIndex(where: { $0.id == p.id }) { profiles[i] = p }
         refreshUndoCount()
+        reloadInspector()
         renderCurrentPage()
+        return true
     }
 
-    public func updateEncoderConfig(at index: Int, config: EncoderConfig) {
-        guard var profile = activeProfile, var page = activePage else { return }
+    @discardableResult
+    public func updateEncoderConfig(at index: Int, config: EncoderConfig) -> Bool {
+        guard var profile = activeProfile, var page = activePage else { return false }
         page.encoders[index] = config
         profile.pages[profile.currentPageIndex] = page
-
-        do {
-            try profileManager.saveProfile(profile)
-        } catch {
-            reportError(error, context: "Failed to save profile")
-        }
-
-        self.activeProfile = profile
-        self.activePage = page
-        if let pIndex = self.profiles.firstIndex(where: { $0.id == profile.id }) {
-            self.profiles[pIndex] = profile
-        }
+        return commitEdit(profile, resetInspectorOnFailure: true)
     }
 
     /// Appends a new empty page to the active profile and switches to it.
@@ -377,9 +382,7 @@ extension DockController {
               profile.pages.indices.contains(index) else { return }
 
         profile.pages.remove(at: index)
-        // Remembered page indices shift or dangle once a page is removed.
-        resetFolderStack()
-        // So do the page indices stored in actions. Without this, deleting page 2 of 3 left a
+        // Page indices stored in actions shift. Without this, deleting page 2 of 3 left a
         // "go to page 3" key pointing past the end and a "go to page 2" key silently landing on
         // what used to be page 3.
         Self.remapPageReferences(in: &profile.pages, deleted: index)
@@ -393,6 +396,9 @@ extension DockController {
             return
         }
 
+        // Only the committed deletion invalidates the remembered page indices.
+        resetFolderStack()
+        reloadInspector() // the page number can stay the same while the page is another one
         self.activeProfile = profile
         self.activePage = profile.pages[profile.currentPageIndex]
         if let pIndex = self.profiles.firstIndex(where: { $0.id == profile.id }) {
@@ -421,14 +427,11 @@ extension DockController {
         }
         for p in pages.indices {
             for (key, var config) in pages[p].buttons {
-                config.action = fix(config.action)
-                config.longPressAction = config.longPressAction.map(fix)
+                config.mapActions { action, _ in fix(action) }
                 pages[p].buttons[key] = config
             }
             for (key, var enc) in pages[p].encoders {
-                enc.clockwiseAction = fix(enc.clockwiseAction)
-                enc.counterClockwiseAction = fix(enc.counterClockwiseAction)
-                enc.pressAction = fix(enc.pressAction)
+                enc.mapActions { action, _ in fix(action) }
                 pages[p].encoders[key] = enc
             }
         }
@@ -443,15 +446,17 @@ extension DockController {
 
     /// Every page index a page's actions point at.
     static func pageReferences(in page: Page) -> [Int] {
-        func refs(_ a: Action?) -> [Int] {
+        func refs(_ a: Action) -> [Int] {
             switch a {
-            case .switchPage(let i)?, .openFolder(let i)?: return [i]
-            case .multiAction(let actions, _)?: return actions.flatMap { refs($0) }
+            case .switchPage(let i), .openFolder(let i): return [i]
+            case .multiAction(let actions, _): return actions.flatMap { refs($0) }
             default: return []
             }
         }
-        return page.buttons.values.flatMap { refs($0.action) + refs($0.longPressAction) }
-            + page.encoders.values.flatMap { refs($0.clockwiseAction) + refs($0.counterClockwiseAction) + refs($0.pressAction) }
+        var found: [Int] = []
+        for var config in page.buttons.values { config.mapActions { action, _ in found += refs(action); return action } }
+        for var enc in page.encoders.values { enc.mapActions { action, _ in found += refs(action); return action } }
+        return found
     }
 
     /// Blanks a single key on the device using the protocol's own clear command.
@@ -486,18 +491,22 @@ extension DockController {
         }
     }
 
-    public func createProfile(name: String, appBundleID: String? = nil) {
+    @discardableResult
+    public func createProfile(name: String, appBundleID: String? = nil) -> Bool {
         var newProfile = Profile(name: name)
         newProfile.appBundleIdentifier = appBundleID
         do {
             try profileManager.saveProfile(newProfile)
-            try profileManager.loadProfiles()
         } catch {
             reportError(error, context: "Failed to create profile")
+            return false
         }
 
-        self.profiles = self.profileManager.profiles
-        self.switchProfile(to: self.profiles.count - 1)
+        // saveProfile appends the committed profile, even if creation times are identical.
+        profiles = profileManager.profiles
+        guard let index = profiles.firstIndex(where: { $0.id == newProfile.id }) else { return false }
+        switchProfile(to: index)
+        return true
     }
 
     /// Writes the active profile to `url` as shareable JSON.
@@ -567,6 +576,7 @@ extension DockController {
             try profileManager.deleteProfile(at: index)
         } catch {
             reportError(error, context: "Failed to delete profile")
+            return
         }
         self.profiles = self.profileManager.profiles
         self.switchProfile(to: max(0, index - 1))

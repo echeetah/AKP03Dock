@@ -1,4 +1,4 @@
-// <module id="Core.ProfileManager" version="1.1.0" domain="DOM-PROFILES" layer="LAY-IO">
+// <module id="Core.ProfileManager" version="1.4.0" domain="DOM-PROFILES" layer="LAY-IO">
 //   <purpose>Loads, saves, backs up, imports, exports and deletes profiles on disk.</purpose>
 //   <context>One file per profile named by UUID. The folder is injectable so tests never touch the user's profiles. Backups keep the 10 newest versions per profile.</context>
 //   <map>
@@ -21,7 +21,8 @@
 //   <invariant id="INV-PROF-LOAD-VALID-1" checks="REQ-PROF-LOAD-VALID" accepts="EXP-PROF-LOAD-VALID" proof="profile.normalised" logs="evidence"/>
 //   <invariant id="INV-PROF-BACKUP-1" checks="REQ-PROF-BACKUP" accepts="EXP-PROF-BACKUP" proof="profile.backup" logs="evidence"/>
 //   <invariant id="INV-PROF-IMPORT-1" checks="REQ-PROF-IMPORT-IDENTITY" accepts="EXP-PROF-IMPORT-IDENTITY" proof="profile.import-identity" logs="evidence"/>
-//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — undo stack, backups at most once a minute, version restore]</changes>
+//   <invariant id="INV-P3-AK03" checks="REQ-P3-AK03" accepts="EXP-P3-AK03" proof="profile.save-throttled" logs="evidence"/>
+//   <changes>[v1.0.0 — GRACE 7 port 2026-12-15: header added] [v1.1.0 — undo stack, backups at most once a minute, version restore] [v1.2.0 — AK01 require a verified, exclusive backup before delete] [v1.3.0 — AK02 persist before advancing selection or history] [v1.4.0 — AK03 a rename does not encode both profiles to compare them; a recent verified backup skips the folder scan]</changes>
 // </module>
 
 import HID
@@ -55,6 +56,8 @@ public class ProfileManager {
     
     /// Where superseded versions of a profile are kept. See `backUpExistingFile`.
     private let backupsDirectory: URL
+    // Only a verified copy can skip the next directory scan. A delete always copies.
+    private var lastSnapshot: (id: UUID, file: URL, date: Date)?
 
     /// How many superseded versions of each profile to keep. Saves happen on every edit, so
     /// this is a shallow undo history, not an archive — enough to recover from "I just wrecked
@@ -139,19 +142,19 @@ public class ProfileManager {
     ///   the save *is* an undo. Saves that only change the current page or the timestamp are
     ///   never recorded, so ⌘Z does not "undo" flipping pages.
     public func saveProfile(_ profile: Profile, recordUndo: Bool = true) throws {
-        if recordUndo, let old = profiles.first(where: { $0.id == profile.id }), !Self.sameContent(old, profile) {
-            undoStack.append(old)
-            if undoStack.count > Self.undoLimit { undoStack.removeFirst(undoStack.count - Self.undoLimit) }
-            onUndoChanged?()
-        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         
         let data = try encoder.encode(profile)
         let url = profilesDirectory.appendingPathComponent("\(profile.id.uuidString).json")
-        backUpExistingFile(at: url, profileID: profile.id)
+        try? backUpExistingFile(at: url, profileID: profile.id)
         try data.write(to: url, options: .atomic)
+        if recordUndo, let old = profiles.first(where: { $0.id == profile.id }), !Self.sameContent(old, profile) {
+            undoStack.append(old)
+            if undoStack.count > Self.undoLimit { undoStack.removeFirst(undoStack.count - Self.undoLimit) }
+            onUndoChanged?()
+        }
 
         // Keep the in-memory copy in sync with what was just persisted. Without this, any
         // later call that re-derives state from `profiles`/`activePage` (e.g. `switchProfile`,
@@ -172,50 +175,44 @@ public class ProfileManager {
     /// stale-closure one that once wrote edits onto the wrong button) silently replaces the only
     /// copy of the user's work. These snapshots make that recoverable.
     ///
-    /// Failures here are logged and swallowed on purpose: not being able to write a backup must
-    /// never stop the user from saving their actual work.
-    ///
-    /// At most one backup per profile per `backupInterval`, unless `force` (a delete). Typing a
-    /// key title saves on every keystroke; without the interval those saves pushed every
-    /// meaningful version out of the ten kept, and the version list was a list of keystrokes.
-    /// Step-by-step undo is the in-memory undo stack's job.
-    private func backUpExistingFile(at url: URL, profileID: UUID, force: Bool = false) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        if !force, let newest = backups(for: profileID).first.flatMap(Self.backupDate),
-           Date().timeIntervalSince(newest) < Self.backupInterval { return }
-
+    /// A normal save uses best-effort snapshots at the configured interval. A delete
+    /// must make its own complete copy, including during a burst of edits.
+    private func backUpExistingFile(at url: URL, profileID: UUID, force: Bool = false) throws {
+        let fm = FileManager.default
+        if !force {
+            guard fm.fileExists(atPath: url.path) else { return }
+            if let cached = lastSnapshot, cached.id == profileID,
+               (0..<Self.backupInterval).contains(Date().timeIntervalSince(cached.date)),
+               (try? fm.attributesOfItem(atPath: cached.file.path)[.type] as? FileAttributeType) == .typeRegular { return }
+            if let newest = backups(for: profileID).first.flatMap(Self.backupDate),
+               Date().timeIntervalSince(newest) < Self.backupInterval { return }
+        }
         let stamp = ISO8601DateFormatter.backupStamp.string(from: Date())
+        // A sortable suffix keeps forced versions in order inside the same second.
+        let serial = String(format: "%020llu", DispatchTime.now().uptimeNanoseconds)
         let destination = backupsDirectory
-            .appendingPathComponent("\(profileID.uuidString)-\(stamp).json")
-
+            .appendingPathComponent("\(profileID.uuidString)-\(stamp)~\(serial)-\(UUID().uuidString).json")
         do {
-            // Remove first: two saves within the same second would otherwise collide.
-            try? FileManager.default.removeItem(at: destination)
-            try FileManager.default.copyItem(at: url, to: destination)
-            pruneBackups(for: profileID)
+            try fm.createDirectory(at: backupsDirectory, withIntermediateDirectories: true)
+            let attrs = try fm.attributesOfItem(atPath: url.path)
+            guard attrs[.type] as? FileAttributeType == .typeRegular else { throw CocoaError(.fileReadUnknown) }
+            try fm.copyItem(at: url, to: destination) // Fails on collision. No pre-delete.
+            guard fm.contentsEqual(atPath: url.path, andPath: destination.path) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            lastSnapshot = (profileID, destination, Date())
             Evidence.emit("profile.backup", module: "Core.ProfileManager", inv: "INV-PROF-BACKUP-1",
-                          req: "REQ-PROF-BACKUP", exp: "EXP-PROF-BACKUP",
-                          verdict: FileManager.default.contentsEqual(atPath: url.path, andPath: destination.path) ? .pass : .fail,
+                          req: "REQ-PROF-BACKUP", exp: "EXP-PROF-BACKUP", verdict: .pass,
                           data: ["backup": destination.lastPathComponent],
-                          human: "previous version copied to Backups before it is replaced or deleted")
+                          human: "verified snapshot before replacing or deleting the profile")
+            // Never prune the snapshot we just verified, even after the clock went backwards.
+            let older = backups(for: profileID).filter { $0.lastPathComponent != destination.lastPathComponent }
+            for stale in older.dropFirst(Self.backupsPerProfile - 1) {
+                try? fm.removeItem(at: stale)
+            }
         } catch {
             Log.error("[ProfileManager] Could not back up \(url.lastPathComponent): \(error)")
-        }
-    }
-
-    /// Keeps only the newest `backupsPerProfile` snapshots for one profile.
-    private func pruneBackups(for profileID: UUID) {
-        guard let all = try? FileManager.default.contentsOfDirectory(
-            at: backupsDirectory, includingPropertiesForKeys: nil) else { return }
-
-        // Timestamps are ISO-8601 with fixed-width fields, so lexicographic order is
-        // chronological order and no date parsing is needed.
-        let mine = all
-            .filter { $0.lastPathComponent.hasPrefix(profileID.uuidString) }
-            .sorted { $0.lastPathComponent > $1.lastPathComponent }
-
-        for stale in mine.dropFirst(Self.backupsPerProfile) {
-            try? FileManager.default.removeItem(at: stale)
+            throw error
         }
     }
 
@@ -243,6 +240,9 @@ public class ProfileManager {
 
     /// Same keys, pages, name and app link — ignoring the current page and timestamps.
     static func sameContent(_ a: Profile, _ b: Profile) -> Bool {
+        // Cheap structural changes prove inequality without encoding both profiles again.
+        guard a.id == b.id, a.name == b.name, a.pages.count == b.pages.count,
+              a.appBundleIdentifier == b.appBundleIdentifier else { return false }
         func key(_ p: Profile) -> Data? {
             let e = JSONEncoder(); e.outputFormatting = .sortedKeys
             var q = p; q.currentPageIndex = 0; q.modifiedAt = .distantPast
@@ -258,11 +258,11 @@ public class ProfileManager {
         return Self.normalised(try decoder.decode(Profile.self, from: Data(contentsOf: url)))
     }
 
-    /// When a backup was taken, from its file name (`<id>-<stamp>.json`).
+    /// When a backup was taken, from its file name (`<id>-<stamp>[~<nonce>].json`).
     public static func backupDate(_ url: URL) -> Date? {
         let name = url.deletingPathExtension().lastPathComponent
         guard name.count > 37 else { return nil }
-        return ISO8601DateFormatter.backupStamp.date(from: String(name.dropFirst(37)))
+        return ISO8601DateFormatter.backupStamp.date(from: String(name.dropFirst(37).prefix { $0 != "~" }))
     }
 
     public func backups(for profileID: UUID) -> [URL] {
@@ -330,7 +330,7 @@ public class ProfileManager {
         let url = profilesDirectory.appendingPathComponent("\(profile.id.uuidString).json")
         // Deleting is the one change that used to leave nothing behind: backups were only made
         // when a profile was overwritten. Keep a copy so a mistaken delete is recoverable.
-        backUpExistingFile(at: url, profileID: profile.id, force: true)
+        try backUpExistingFile(at: url, profileID: profile.id, force: true)
         try FileManager.default.removeItem(at: url)
         profiles.remove(at: index)
         
